@@ -15,6 +15,24 @@
 - **联动 Claude Code**：给它派活时同步"上班"（见下）
 - **托盘图标**：macOS 菜单栏 / Windows 系统托盘
 - **超强提醒**：等批准/提问超时没人理，闪现到鼠标旁上蹿下跳
+- **跟着 Claude 桌面端在线**（Windows）：装了守护后，Claude 桌面端一开，桌宠自动出现在桌面（见下）
+
+## 跟着 Claude 桌面端自动上线（Windows）
+
+桌宠不会凭空自己启动。想让「Claude 桌面端开着 = 宠物在线」，装一次守护即可：
+
+```bat
+安装守护-桌宠随Claude.bat
+```
+
+它会：
+- 在 Windows 启动项放一个隐藏守护（`pet-watchdog.vbs`），开机自动运行、全程无黑窗
+- 每 3 秒检测一次：Claude 桌面端进程在、且桌宠没在 → 自动拉起桌宠；桌宠被关了也会重新拉起
+- Claude 桌面端没开时，守护空转，不会拉起桌宠
+
+关闭方式：删除启动项里的 `ClaudePetWatchdog.vbs`，或在 `%APPDATA%\claude-desktop-pet\settings.json` 里设 `"petFollowDesktop": false`。
+
+> 注：原 Kimi 桌宠只有「跟着 Windows 开机自启」（`setLoginItemSettings`），没有「跟着 Claude 在线」这层联动——这是 Claude 版新增的能力。
 
 ## 形象来源
 
