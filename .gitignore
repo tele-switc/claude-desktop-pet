@@ -4,3 +4,5 @@ dist/
 .DS_Store
 shot-*.png
 screen-info.json
+_vidframes/
+_*.png
