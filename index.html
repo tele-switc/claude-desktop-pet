@@ -261,73 +261,94 @@ if (!window.petAPI) {
 
 /* ---------- Claude 本体（矢量，中心深外围浅，无嘴） ---------- */
 function orbSvg() {
-  return `<svg viewBox="0 0 90 60" aria-hidden="true" style="image-rendering:pixelated">
-  <!-- 官方 Clawd 姿态贴图（从 Claude 桌面端录屏直接裁出，100% 忠实原画）
-       idle 待机 / typing-a 打字基准 / typing-b 钳子下压敲键盘 -->
-  <g class="cw-pose cw-idle"><image href="__ASSETS__/clawd-idle.png" x="0" y="0" width="90" height="60" style="image-rendering:pixelated"/></g>
+  return `<svg viewBox="0 0 132 92" aria-hidden="true" shape-rendering="crispEdges" style="image-rendering:pixelated">
+  <!-- 官方 Clawd（按高清参考图逐像素测量重建）
+       头 x37-122 / 手臂横梁 x15-143 / 身体 x37-122 / 四条腿 / 眼睛为 10x4 横向长条 -->
+  <g class="cw-pose cw-idle">
+    <g class="cw-body" fill="#CE6D57">
+      <rect x="23" y="2" width="86" height="24"/>
+      <rect x="1" y="26" width="129" height="17"/>
+      <rect x="23" y="43" width="86" height="22"/>
+      <rect x="23" y="65" width="8" height="24"/>
+      <rect x="45" y="65" width="8" height="24"/>
+      <rect x="79" y="65" width="6" height="24"/>
+      <rect x="100" y="65" width="9" height="24"/>
+    </g>
+    <g class="cw-edge" fill="#F5C9A8">
+      <!-- 左侧与顶部浅色描边（参考图特征） -->
+      <rect x="23" y="2" width="1" height="24"/>
+      <rect x="1" y="26" width="1" height="17"/>
+      <rect x="23" y="43" width="1" height="22"/>
+    </g>
+    <g class="cw-eye" fill="#000000">
+      <rect x="33" y="12" width="10" height="4"/>
+      <rect x="89" y="12" width="7" height="4"/>
+      <rect x="34" y="22" width="9" height="3"/>
+      <rect x="89" y="22" width="10" height="3"/>
+    </g>
+  </g>
+
+  <!-- 打字姿态：朝左转身 + 笔记本（参考视频帧，贴图） -->
   <g class="cw-pose cw-typing-a"><image href="__ASSETS__/clawd-typing-a.png" x="0" y="0" width="90" height="60" style="image-rendering:pixelated"/></g>
   <g class="cw-pose cw-typing-b"><image href="__ASSETS__/clawd-typing-b.png" x="0" y="0" width="90" height="60" style="image-rendering:pixelated"/></g>
 
-  <!-- 表情与眼珠追踪：只包眼睛 overlay，身体不动 -->
   <g class="eye-track" fill="#000">
-    <!-- 表情 overlay：先盖住原眼（身体色 4x4），再画新表情（全黑像素） -->
+    <!-- 表情 overlay：盖住原双行眼(身体色) + 画新表情(全黑) -->
     <g class="expr expr-default" style="display:none"></g>
-    <g class="expr expr-happy">
-      <rect x="43" y="17" width="4" height="4" fill="#CE6D57"/><rect x="65" y="17" width="4" height="4" fill="#CE6D57"/>
-      <rect x="43" y="18" width="4" height="2"/><rect x="65" y="18" width="4" height="2"/>
+    <g class="expr expr-happy"><rect x="33" y="12" width="10" height="4" fill="#CE6D57"/><rect x="89" y="12" width="7" height="4" fill="#CE6D57"/><rect x="34" y="22" width="9" height="3" fill="#CE6D57"/><rect x="89" y="22" width="10" height="3" fill="#CE6D57"/>
+      <rect x="34" y="15" width="8" height="2"/>
+      <rect x="90" y="15" width="8" height="2"/>
     </g>
-    <g class="expr expr-shock">
-      <rect x="42" y="16" width="6" height="6" fill="#CE6D57"/><rect x="64" y="16" width="6" height="6" fill="#CE6D57"/>
-      <rect x="42" y="16" width="6" height="6"/><rect x="64" y="16" width="6" height="6"/>
+    <g class="expr expr-shock"><rect x="33" y="12" width="10" height="4" fill="#CE6D57"/><rect x="89" y="12" width="7" height="4" fill="#CE6D57"/><rect x="34" y="22" width="9" height="3" fill="#CE6D57"/><rect x="89" y="22" width="10" height="3" fill="#CE6D57"/>
+      <rect x="34" y="13" width="8" height="8"/>
+      <rect x="90" y="13" width="8" height="8"/>
     </g>
-    <g class="expr expr-angry">
-      <rect x="43" y="17" width="4" height="4" fill="#CE6D57"/><rect x="65" y="17" width="4" height="4" fill="#CE6D57"/>
-      <rect x="43" y="19" width="4" height="2"/><rect x="65" y="19" width="4" height="2"/>
-      <rect x="42" y="15" width="5" height="1" transform="rotate(-18 44 15)"/>
-      <rect x="64" y="15" width="5" height="1" transform="rotate(18 66 15)"/>
+    <g class="expr expr-angry"><rect x="33" y="12" width="10" height="4" fill="#CE6D57"/><rect x="89" y="12" width="7" height="4" fill="#CE6D57"/><rect x="34" y="22" width="9" height="3" fill="#CE6D57"/><rect x="89" y="22" width="10" height="3" fill="#CE6D57"/>
+      <rect x="34" y="17" width="8" height="2"/>
+      <rect x="90" y="17" width="8" height="2"/>
+      <rect x="33" y="12" width="9" height="1" transform="rotate(-14 38 12)"/>
+      <rect x="89" y="12" width="9" height="1" transform="rotate(14 94 12)"/>
     </g>
-    <g class="expr expr-sleepy">
-      <rect x="43" y="17" width="4" height="4" fill="#CE6D57"/><rect x="65" y="17" width="4" height="4" fill="#CE6D57"/>
-      <rect x="43" y="20" width="4" height="1"/><rect x="65" y="20" width="4" height="1"/>
+    <g class="expr expr-sleepy"><rect x="33" y="12" width="10" height="4" fill="#CE6D57"/><rect x="89" y="12" width="7" height="4" fill="#CE6D57"/><rect x="34" y="22" width="9" height="3" fill="#CE6D57"/><rect x="89" y="22" width="10" height="3" fill="#CE6D57"/>
+      <rect x="34" y="18" width="8" height="1"/>
+      <rect x="90" y="18" width="8" height="1"/>
     </g>
-    <g class="expr expr-love">
-      <rect x="43" y="17" width="4" height="4" fill="#CE6D57"/><rect x="65" y="17" width="4" height="4" fill="#CE6D57"/>
-      <path d="M44 21 h1 v-1 h2 v1 h1 v1 h-1 v1 h-1 v1 h-1 v-1 h-1 v-1 h-1 z"/>
-      <path d="M66 21 h1 v-1 h1 v1 h1 v1 h-1 v1 h-1 v1 h-1 v-1 h-1 v-1 h-1 z"/>
+    <g class="expr expr-love"><rect x="33" y="12" width="10" height="4" fill="#CE6D57"/><rect x="89" y="12" width="7" height="4" fill="#CE6D57"/><rect x="34" y="22" width="9" height="3" fill="#CE6D57"/><rect x="89" y="22" width="10" height="3" fill="#CE6D57"/>
+      <path d="M34 21 h1 v-1 h2 v-1 h2 v1 h2 v1 h-1 v1 h-2 v1 h-2 v-1 h-1 v-1 h-1 z"/>
+      <path d="M90 21 h1 v-1 h2 v-1 h1 v1 h2 v1 h-1 v1 h-2 v1 h-1 v-1 h-1 v-1 h-1 z"/>
     </g>
-    <g class="expr expr-dizzy">
-      <rect x="43" y="17" width="4" height="4" fill="#CE6D57"/><rect x="65" y="17" width="4" height="4" fill="#CE6D57"/>
-      <path d="M43 17 l4 4 M47 17 l-4 4" stroke="#000" stroke-width="1.2" fill="none"/>
-      <path d="M65 17 l4 4 M69 17 l-4 4" stroke="#000" stroke-width="1.2" fill="none"/>
+    <g class="expr expr-dizzy"><rect x="33" y="12" width="10" height="4" fill="#CE6D57"/><rect x="89" y="12" width="7" height="4" fill="#CE6D57"/><rect x="34" y="22" width="9" height="3" fill="#CE6D57"/><rect x="89" y="22" width="10" height="3" fill="#CE6D57"/>
+      <path d="M34 14 l8 8 M42 14 l-8 8" stroke="#000" stroke-width="1.2" fill="none"/>
+      <path d="M90 14 l8 8 M98 14 l-8 8" stroke="#000" stroke-width="1.2" fill="none"/>
     </g>
-    <g class="expr expr-think">
-      <rect x="43" y="17" width="4" height="4" fill="#CE6D57"/><rect x="65" y="17" width="4" height="4" fill="#CE6D57"/>
-      <rect x="43" y="19" width="4" height="2"/><rect x="65" y="19" width="4" height="2"/>
+    <g class="expr expr-think"><rect x="33" y="12" width="10" height="4" fill="#CE6D57"/><rect x="89" y="12" width="7" height="4" fill="#CE6D57"/><rect x="34" y="22" width="9" height="3" fill="#CE6D57"/><rect x="89" y="22" width="10" height="3" fill="#CE6D57"/>
+      <rect x="35" y="16" width="6" height="2"/>
+      <rect x="91" y="16" width="6" height="2"/>
     </g>
     <g class="expr expr-ask">
-      <rect x="42" y="14" width="5" height="1" transform="rotate(-12 44 14)"/>
+      <rect x="33" y="11" width="9" height="1" transform="rotate(-12 38 11)"/>
     </g>
-    <g class="expr expr-focus">
-      <rect x="43" y="17" width="4" height="4" fill="#CE6D57"/><rect x="65" y="17" width="4" height="4" fill="#CE6D57"/>
-      <rect x="42" y="18" width="6" height="2"/><rect x="64" y="18" width="6" height="2"/>
+    <g class="expr expr-focus"><rect x="33" y="12" width="10" height="4" fill="#CE6D57"/><rect x="89" y="12" width="7" height="4" fill="#CE6D57"/><rect x="34" y="22" width="9" height="3" fill="#CE6D57"/><rect x="89" y="22" width="10" height="3" fill="#CE6D57"/>
+      <rect x="34" y="16" width="8" height="2"/>
+      <rect x="90" y="16" width="8" height="2"/>
     </g>
   </g>
 
   <!-- 附件（橙色系） -->
   <g class="acc acc-search">
-    <circle cx="76" cy="14" r="5" fill="none" stroke="#F5C9A8" stroke-width="2"/>
-    <path d="M80 18 L84 22" stroke="#F5C9A8" stroke-width="2" stroke-linecap="round"/>
+    <circle cx="112" cy="8" r="5" fill="none" stroke="#F5C9A8" stroke-width="2"/>
+    <path d="M116 12 L120 16" stroke="#F5C9A8" stroke-width="2" stroke-linecap="round"/>
   </g>
   <g class="acc acc-gear" stroke="#F5C9A8" fill="none">
-    <circle cx="76" cy="14" r="7" stroke-width="4" stroke-dasharray="3.1 2.4"/>
-    <circle cx="76" cy="14" r="2" fill="#F5C9A8" stroke="none"/>
+    <circle cx="112" cy="8" r="7" stroke-width="4" stroke-dasharray="3.1 2.4"/>
+    <circle cx="112" cy="8" r="2" fill="#F5C9A8" stroke="none"/>
   </g>
   <g class="acc acc-qmark" stroke="#FF5252" stroke-width="4.5" fill="none" stroke-linecap="round">
-    <path d="M70 4 a7 7 0 1 1 11 7 c-2.5 2 -4 3 -4 6"/>
-    <circle cx="77" cy="23" r="2.7" fill="#FF5252" stroke="none"/>
+    <path d="M106 -2 a7 7 0 1 1 11 7 c-2.5 2 -4 3 -4 6"/>
+    <circle cx="113" cy="17" r="2.7" fill="#FF5252" stroke="none"/>
   </g>
-  <path class="bang" d="M71 0 h7 a2 2 0 0 1 2 2 v18 a2 2 0 0 1 -2 2 h-7 a2 2 0 0 1 -2 -2 v-18 a2 2 0 0 1 2 -2 Z M75 28 m-4 0 a4 4 0 1 0 8 0 a4 4 0 1 0 -8 0" fill="#FF5252"/>
-  <path class="sweat" d="M76 6 C81 12 82 15 76 18 C70 15 71 12 76 6 Z" fill="#F5C9A8"/>
+  <path class="bang" d="M107 -6 h7 a2 2 0 0 1 2 2 v18 a2 2 0 0 1 -2 2 h-7 a2 2 0 0 1 -2 -2 v-18 a2 2 0 0 1 2 -2 Z M111 22 m-4 0 a4 4 0 1 0 8 0 a4 4 0 1 0 -8 0" fill="#FF5252"/>
+  <path class="sweat" d="M112 0 C117 6 118 9 112 12 C106 9 107 6 112 0 Z" fill="#F5C9A8"/>
 </svg>`;
 }
 
