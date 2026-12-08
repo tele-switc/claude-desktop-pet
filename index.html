@@ -73,44 +73,6 @@
   .orb[data-pose="typing"] .bang,
   .orb[data-pose="typing"] .sweat { display: none !important; }
 
-  /* ===== 官方 Clawd 姿态系统 =====
-     idle：待机；typing-a/typing-b：打键盘两帧循环（钳子上下敲）
-     掏出/收起电脑由 JS 切类名 + CSS 过渡完成 */
-  .cw-pose { opacity: 0; transition: opacity .16s steps(2, jump-none); }
-  .orb[data-pose="idle"]     .cw-idle,
-  .orb[data-pose="typing"]   .cw-typing-a,
-  .orb[data-pose="typing"]   .cw-typing-b { opacity: 1; }
-  /* 打字循环：a/b 两帧交替，模拟钳子敲击键盘；周期 0.36s，与官方录屏节奏接近 */
-  .orb[data-pose="typing"] .cw-typing-a { animation: cwTypeA .36s steps(1, end) infinite; }
-  .orb[data-pose="typing"] .cw-typing-b { animation: cwTypeB .36s steps(1, end) infinite; }
-  @keyframes cwTypeA { 0%, 49.9% { opacity: 1; } 50%, 100% { opacity: 0; } }
-  @keyframes cwTypeB { 0%, 49.9% { opacity: 0; } 50%, 100% { opacity: 1; } }
-  /* 掏出电脑：从左上方滑入（对应录屏里灰色电脑从右上飞来） */
-  .orb[data-pose="typing"] .cw-gray { animation: cwLaptopIn .28s cubic-bezier(.23,1,.32,1) 1; }
-  @keyframes cwLaptopIn { from { transform: translate(14px, -10px); opacity: 0; } to { transform: translate(0,0); opacity: 1; } }
-  /* 收起电脑：向右上滑出消失 */
-  .orb.cw-closing .cw-gray { animation: cwLaptopOut .26s cubic-bezier(.77,0,.175,1) 1 forwards; }
-  @keyframes cwLaptopOut { from { transform: translate(0,0); opacity: 1; } to { transform: translate(16px, -12px); opacity: 0; } }
-  /* 打字时整只轻微前倾贴向电脑（不是旋转，是平移） */
-  .orb[data-pose="typing"] .cw-body,
-  .orb[data-pose="typing"] .cw-dark,
-  .orb[data-pose="typing"] .cw-eye { transition: transform .18s ease; }
-  @media (prefers-reduced-motion: reduce) {
-    .orb[data-pose="typing"] .cw-typing-a,
-    .orb[data-pose="typing"] .cw-typing-b,
-    .orb[data-pose="typing"] .cw-gray,
-    .orb.cw-closing .cw-gray { animation: none; }
-    .orb[data-pose="typing"] .cw-typing-a { opacity: 1; }
-    .orb[data-pose="typing"] .cw-typing-b { opacity: 0; }
-  }
-
-  /* 表情 overlay：只在 idle 姿态显示（打字时表情被姿态取代） */
-  /* 打字姿态下隐藏表情 overlay 与附件（打字本身就是最强状态信号） */
-  .orb[data-pose="typing"] .expr,
-  .orb[data-pose="typing"] .acc,
-  .orb[data-pose="typing"] .bang,
-  .orb[data-pose="typing"] .sweat { display: none !important; }
-
   /* 探头模式：贴左边、贴右边、贴顶边，绝不贴底边 */
   body.mode-peek .shadow { display: none; }
   body.mode-peek.peek-left .orb {
@@ -262,8 +224,8 @@ if (!window.petAPI) {
 /* ---------- Claude 本体（矢量，中心深外围浅，无嘴） ---------- */
 function orbSvg() {
   return `<svg viewBox="0 0 132 92" aria-hidden="true" shape-rendering="crispEdges" style="image-rendering:pixelated">
-  <!-- 官方 Clawd（按高清参考图逐像素测量重建）
-       头 x37-122 / 手臂横梁 x15-143 / 身体 x37-122 / 四条腿 / 眼睛为 10x4 横向长条 -->
+  <!-- 官方 Clawd（按高清参考图逐像素测量重建，双行眼睛）
+       idle 正面待机 / typing-a 转身打字(钳子抬起) / typing-b 转身打字(钳子下压) -->
   <g class="cw-pose cw-idle">
     <g class="cw-body" fill="#CE6D57">
       <rect x="23" y="2" width="86" height="24"/>
@@ -275,7 +237,6 @@ function orbSvg() {
       <rect x="100" y="65" width="9" height="24"/>
     </g>
     <g class="cw-edge" fill="#F5C9A8">
-      <!-- 左侧与顶部浅色描边（参考图特征） -->
       <rect x="23" y="2" width="1" height="24"/>
       <rect x="1" y="26" width="1" height="17"/>
       <rect x="23" y="43" width="1" height="22"/>
@@ -288,30 +249,85 @@ function orbSvg() {
     </g>
   </g>
 
-  <!-- 打字姿态：朝左转身 + 笔记本（参考视频帧，贴图） -->
-  <g class="cw-pose cw-typing-a"><image href="__ASSETS__/clawd-typing-a.png" x="0" y="0" width="90" height="60" style="image-rendering:pixelated"/></g>
-  <g class="cw-pose cw-typing-b"><image href="__ASSETS__/clawd-typing-b.png" x="0" y="0" width="90" height="60" style="image-rendering:pixelated"/></g>
+  <g class="cw-pose cw-typing-a">
+    <g class="cw-gray" fill="#8A8A8A">
+      <rect x="-14" y="18" width="6" height="3"/>
+      <rect x="-11" y="21" width="6" height="3"/>
+      <rect x="-8" y="24" width="6" height="3"/>
+      <rect x="-5" y="27" width="6" height="3"/>
+      <rect x="-2" y="30" width="6" height="3"/>
+      <rect x="1" y="33" width="6" height="3"/>
+      <rect x="4" y="36" width="6" height="3"/>
+      <rect x="-2" y="39" width="24" height="4"/>
+    </g>
+    <g class="cw-body" fill="#CE6D57">
+      <rect x="23" y="2" width="62" height="24"/>
+      <rect x="12" y="26" width="73" height="17"/>
+      <rect x="23" y="43" width="62" height="22"/>
+      <rect x="6" y="22" width="10" height="10"/>
+      <rect x="25" y="65" width="7" height="24"/>
+      <rect x="41" y="65" width="7" height="24"/>
+      <rect x="64" y="65" width="6" height="24"/>
+      <rect x="78" y="65" width="7" height="24"/>
+    </g>
+    <g class="cw-dark" fill="#B55F4C">
+      <rect x="79" y="2" width="6" height="63"/>
+    </g>
+    <g class="cw-eye" fill="#000000">
+      <rect x="26" y="12" width="9" height="4"/>
+      <rect x="48" y="12" width="7" height="4"/>
+      <rect x="27" y="22" width="8" height="3"/>
+      <rect x="48" y="22" width="7" height="3"/>
+    </g>
+  </g>
+
+  <g class="cw-pose cw-typing-b">
+    <g class="cw-gray" fill="#8A8A8A">
+      <rect x="-14" y="18" width="6" height="3"/>
+      <rect x="-11" y="21" width="6" height="3"/>
+      <rect x="-8" y="24" width="6" height="3"/>
+      <rect x="-5" y="27" width="6" height="3"/>
+      <rect x="-2" y="30" width="6" height="3"/>
+      <rect x="1" y="33" width="6" height="3"/>
+      <rect x="4" y="36" width="6" height="3"/>
+      <rect x="-2" y="39" width="24" height="4"/>
+    </g>
+    <g class="cw-body" fill="#CE6D57">
+      <rect x="23" y="2" width="62" height="24"/>
+      <rect x="12" y="26" width="73" height="17"/>
+      <rect x="23" y="43" width="62" height="22"/>
+      <rect x="6" y="30" width="10" height="10"/>
+      <rect x="25" y="65" width="7" height="24"/>
+      <rect x="41" y="65" width="7" height="24"/>
+      <rect x="64" y="65" width="6" height="24"/>
+      <rect x="78" y="65" width="7" height="24"/>
+    </g>
+    <g class="cw-dark" fill="#B55F4C">
+      <rect x="79" y="2" width="6" height="63"/>
+    </g>
+    <g class="cw-eye" fill="#000000">
+      <rect x="26" y="12" width="9" height="4"/>
+      <rect x="48" y="12" width="7" height="4"/>
+      <rect x="27" y="22" width="8" height="3"/>
+      <rect x="48" y="22" width="7" height="3"/>
+    </g>
+  </g>
 
   <g class="eye-track" fill="#000">
-    <!-- 表情 overlay：盖住原双行眼(身体色) + 画新表情(全黑) -->
     <g class="expr expr-default" style="display:none"></g>
     <g class="expr expr-happy"><rect x="33" y="12" width="10" height="4" fill="#CE6D57"/><rect x="89" y="12" width="7" height="4" fill="#CE6D57"/><rect x="34" y="22" width="9" height="3" fill="#CE6D57"/><rect x="89" y="22" width="10" height="3" fill="#CE6D57"/>
-      <rect x="34" y="15" width="8" height="2"/>
-      <rect x="90" y="15" width="8" height="2"/>
+      <rect x="34" y="15" width="8" height="2"/><rect x="90" y="15" width="8" height="2"/>
     </g>
     <g class="expr expr-shock"><rect x="33" y="12" width="10" height="4" fill="#CE6D57"/><rect x="89" y="12" width="7" height="4" fill="#CE6D57"/><rect x="34" y="22" width="9" height="3" fill="#CE6D57"/><rect x="89" y="22" width="10" height="3" fill="#CE6D57"/>
-      <rect x="34" y="13" width="8" height="8"/>
-      <rect x="90" y="13" width="8" height="8"/>
+      <rect x="34" y="13" width="8" height="8"/><rect x="90" y="13" width="8" height="8"/>
     </g>
     <g class="expr expr-angry"><rect x="33" y="12" width="10" height="4" fill="#CE6D57"/><rect x="89" y="12" width="7" height="4" fill="#CE6D57"/><rect x="34" y="22" width="9" height="3" fill="#CE6D57"/><rect x="89" y="22" width="10" height="3" fill="#CE6D57"/>
-      <rect x="34" y="17" width="8" height="2"/>
-      <rect x="90" y="17" width="8" height="2"/>
+      <rect x="34" y="17" width="8" height="2"/><rect x="90" y="17" width="8" height="2"/>
       <rect x="33" y="12" width="9" height="1" transform="rotate(-14 38 12)"/>
       <rect x="89" y="12" width="9" height="1" transform="rotate(14 94 12)"/>
     </g>
     <g class="expr expr-sleepy"><rect x="33" y="12" width="10" height="4" fill="#CE6D57"/><rect x="89" y="12" width="7" height="4" fill="#CE6D57"/><rect x="34" y="22" width="9" height="3" fill="#CE6D57"/><rect x="89" y="22" width="10" height="3" fill="#CE6D57"/>
-      <rect x="34" y="18" width="8" height="1"/>
-      <rect x="90" y="18" width="8" height="1"/>
+      <rect x="34" y="18" width="8" height="1"/><rect x="90" y="18" width="8" height="1"/>
     </g>
     <g class="expr expr-love"><rect x="33" y="12" width="10" height="4" fill="#CE6D57"/><rect x="89" y="12" width="7" height="4" fill="#CE6D57"/><rect x="34" y="22" width="9" height="3" fill="#CE6D57"/><rect x="89" y="22" width="10" height="3" fill="#CE6D57"/>
       <path d="M34 21 h1 v-1 h2 v-1 h2 v1 h2 v1 h-1 v1 h-2 v1 h-2 v-1 h-1 v-1 h-1 z"/>
@@ -322,19 +338,16 @@ function orbSvg() {
       <path d="M90 14 l8 8 M98 14 l-8 8" stroke="#000" stroke-width="1.2" fill="none"/>
     </g>
     <g class="expr expr-think"><rect x="33" y="12" width="10" height="4" fill="#CE6D57"/><rect x="89" y="12" width="7" height="4" fill="#CE6D57"/><rect x="34" y="22" width="9" height="3" fill="#CE6D57"/><rect x="89" y="22" width="10" height="3" fill="#CE6D57"/>
-      <rect x="35" y="16" width="6" height="2"/>
-      <rect x="91" y="16" width="6" height="2"/>
+      <rect x="35" y="16" width="6" height="2"/><rect x="91" y="16" width="6" height="2"/>
     </g>
     <g class="expr expr-ask">
       <rect x="33" y="11" width="9" height="1" transform="rotate(-12 38 11)"/>
     </g>
     <g class="expr expr-focus"><rect x="33" y="12" width="10" height="4" fill="#CE6D57"/><rect x="89" y="12" width="7" height="4" fill="#CE6D57"/><rect x="34" y="22" width="9" height="3" fill="#CE6D57"/><rect x="89" y="22" width="10" height="3" fill="#CE6D57"/>
-      <rect x="34" y="16" width="8" height="2"/>
-      <rect x="90" y="16" width="8" height="2"/>
+      <rect x="34" y="16" width="8" height="2"/><rect x="90" y="16" width="8" height="2"/>
     </g>
   </g>
 
-  <!-- 附件（橙色系） -->
   <g class="acc acc-search">
     <circle cx="112" cy="8" r="5" fill="none" stroke="#F5C9A8" stroke-width="2"/>
     <path d="M116 12 L120 16" stroke="#F5C9A8" stroke-width="2" stroke-linecap="round"/>
