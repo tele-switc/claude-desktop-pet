@@ -31,45 +31,9 @@
   .breathe { animation: breathe 3.4s ease-in-out infinite; }
   @keyframes breathe { 0%, 100% { transform: scale(1,1); } 50% { transform: scale(1.015,1.035); } }
 
-  /* 只有一对眼睛，跟着鼠标小幅移动 */`n  .cw-eye { will-change: transform; transition: transform .09s ease; }`n  /* 眨眼：眼睛压成横线 */`n  .orb.blink .cw-eye { transform: scaleY(.15); transform-box: fill-box; transform-origin: center; }
-
-  /* ===== 官方 Clawd 姿态系统 =====
-     idle：待机；typing-a/typing-b：打键盘两帧循环（钳子上下敲）
-     掏出/收起电脑由 JS 切类名 + CSS 过渡完成 */
-  .cw-pose { opacity: 0; transition: opacity .16s steps(2, jump-none); }
-  .orb[data-pose="idle"]     .cw-idle,
-  .orb[data-pose="typing"]   .cw-typing-a,
-  .orb[data-pose="typing"]   .cw-typing-b { opacity: 1; }
-  /* 打字循环：a/b 两帧交替，模拟钳子敲击键盘；周期 0.36s，与官方录屏节奏接近 */
-  .orb[data-pose="typing"] .cw-typing-a { animation: cwTypeA .36s steps(1, end) infinite; }
-  .orb[data-pose="typing"] .cw-typing-b { animation: cwTypeB .36s steps(1, end) infinite; }
-  @keyframes cwTypeA { 0%, 49.9% { opacity: 1; } 50%, 100% { opacity: 0; } }
-  @keyframes cwTypeB { 0%, 49.9% { opacity: 0; } 50%, 100% { opacity: 1; } }
-  /* 掏出电脑：从左上方滑入（对应录屏里灰色电脑从右上飞来） */
-  .orb[data-pose="typing"] .cw-gray { animation: cwLaptopIn .28s cubic-bezier(.23,1,.32,1) 1; }
-  @keyframes cwLaptopIn { from { transform: translate(14px, -10px); opacity: 0; } to { transform: translate(0,0); opacity: 1; } }
-  /* 收起电脑：向右上滑出消失 */
-  .orb.cw-closing .cw-gray { animation: cwLaptopOut .26s cubic-bezier(.77,0,.175,1) 1 forwards; }
-  @keyframes cwLaptopOut { from { transform: translate(0,0); opacity: 1; } to { transform: translate(16px, -12px); opacity: 0; } }
-  /* 打字时整只轻微前倾贴向电脑（不是旋转，是平移） */
-  .orb[data-pose="typing"] .cw-body,
-  .orb[data-pose="typing"] .cw-dark,
-  .orb[data-pose="typing"] .cw-eye { transition: transform .18s ease; }
-  @media (prefers-reduced-motion: reduce) {
-    .orb[data-pose="typing"] .cw-typing-a,
-    .orb[data-pose="typing"] .cw-typing-b,
-    .orb[data-pose="typing"] .cw-gray,
-    .orb.cw-closing .cw-gray { animation: none; }
-    .orb[data-pose="typing"] .cw-typing-a { opacity: 1; }
-    .orb[data-pose="typing"] .cw-typing-b { opacity: 0; }
-  }
-
-  /* 表情 overlay：只在 idle 姿态显示（打字时表情被姿态取代） */
-  /* 打字姿态下隐藏表情 overlay 与附件（打字本身就是最强状态信号） */
-  .orb[data-pose="typing"] .expr,
-  .orb[data-pose="typing"] .acc,
-  .orb[data-pose="typing"] .bang,
-  .orb[data-pose="typing"] .sweat { display: none !important; }
+  .eye-track { will-change: transform; transform-box: fill-box; transform-origin: center; transition: transform .09s ease; }
+  /* 眨眼：整组眼睛压成横线（默认方眼才眨，表情眼不眨） */
+  .orb.blink .eye-track .expr-default { transform: scaleY(.15); transform-box: fill-box; transform-origin: center; }
 
   /* 探头模式：贴左边、贴右边、贴顶边，绝不贴底边 */
   body.mode-peek .shadow { display: none; }
@@ -221,144 +185,103 @@ if (!window.petAPI) {
 
 /* ---------- Claude 本体（矢量，中心深外围浅，无嘴） ---------- */
 function orbSvg() {
-  return `<svg viewBox="28 34 60 37" aria-hidden="true" shape-rendering="crispEdges" style="image-rendering:pixelated">
-  <!-- 上午版本的 Claude 像素螃蟹（112x73 原图坐标还原）+ 打字状态 -->
-  <g class="cw-pose cw-idle">
-    <g class="cw-body" fill="#D87656">
-      <rect x="44" y="35" width="36" height="1" fill="#EBC0AB"/>
-      <rect x="44" y="36" width="36" height="9"/>
-      <rect x="35" y="44" width="53" height="9"/>
-      <rect x="44" y="53" width="36" height="8"/>
-      <rect class="leg l1" x="44" y="61" width="5" height="9" fill="#DD876B"/>
-      <rect class="leg l2" x="53" y="61" width="5" height="9" fill="#DD876B"/>
-      <rect class="leg l3" x="66" y="61" width="5" height="9" fill="#DD876B"/>
-      <rect class="leg l4" x="75" y="61" width="5" height="9" fill="#DD876B"/>
+  return `<svg viewBox="34 34 55 37" aria-hidden="true" style="image-rendering:pixelated">
+  <!-- Claude 像素螃蟹：严格按用户提供的 112x73 像素图坐标还原 -->
+  <g class="crab-body">
+    <!-- 顶盖浅色高光行 y=35, x=44-79 -->
+    <rect x="44" y="35" width="36" height="1" fill="#EBC0AB"/>
+    <!-- 头部/主身 y=36-43, x=44-79 -->
+    <rect x="44" y="36" width="36" height="9" fill="#D87656"/>
+    <!-- 左右钳臂 y=44-52, x=35-87 -->
+    <rect x="35" y="44" width="53" height="9" fill="#D87656"/>
+    <!-- 下半身 y=53-60, x=44-79 -->
+    <rect x="44" y="53" width="36" height="8" fill="#D87656"/>
+    <!-- 四条小腿 y=61-69：l1/l3 与 l2/l4 对角交替摆动 -->
+    <rect class="leg l1" x="44" y="61" width="5" height="9" fill="#DD876B"/>
+    <rect class="leg l2" x="53" y="61" width="5" height="9" fill="#DD876B"/>
+    <rect class="leg l3" x="66" y="61" width="5" height="9" fill="#DD876B"/>
+    <rect class="leg l4" x="75" y="61" width="5" height="9" fill="#DD876B"/>
+    <!-- 黑色方点眼睛（原图原型：纯黑方块长在身体上，无眼窝底色、无白色贴片） -->
+    <!-- 表情通过替换这两块 black rect 的形状实现，全黑色像素，不引入任何白眼 -->
+    <g class="eye-track"><!-- 只包眼珠，身体不动 -->
+      <!-- 默认：两个方点 -->
+      <g class="expr expr-default">
+        <rect x="49" y="40" width="4" height="4" fill="#000"/>
+        <rect x="71" y="40" width="3" height="4" fill="#000"/>
+      </g>
+      <!-- 开心：方点压扁成 ^ 形（两黑方块各削到 2px 高，靠上方） -->
+      <g class="expr expr-happy">
+        <rect x="49" y="40" width="4" height="2" fill="#000"/>
+        <rect x="71" y="40" width="3" height="2" fill="#000"/>
+      </g>
+      <!-- 惊吓：方点放大 -->
+      <g class="expr expr-shock">
+        <rect x="48" y="38" width="6" height="6" fill="#000"/>
+        <rect x="70" y="38" width="5" height="6" fill="#000"/>
+      </g>
+      <!-- 生气：方点 + 斜眉（黑像素） -->
+      <g class="expr expr-angry">
+        <rect x="49" y="41" width="4" height="3" fill="#000"/>
+        <rect x="71" y="41" width="3" height="3" fill="#000"/>
+        <rect x="48" y="38" width="5" height="1" fill="#000" transform="rotate(-18 50 38)"/>
+        <rect x="70" y="38" width="5" height="1" fill="#000" transform="rotate(18 72 38)"/>
+      </g>
+      <!-- 睡觉：方点压成一条横线 -->
+      <g class="expr expr-sleepy">
+        <rect x="49" y="42" width="4" height="1.5" fill="#000"/>
+        <rect x="71" y="42" width="3" height="1.5" fill="#000"/>
+      </g>
+      <!-- 爱心眼：黑色小方块拼的 ♥ -->
+      <g class="expr expr-love">
+        <path d="M49 41 h1 v-1 h2 v1 h1 v1 h-1 v1 h-1 v1 h-1 v-1 h-1 v-1 h-1 z" fill="#000"/>
+        <path d="M71 41 h1 v-1 h1 v1 h1 v1 h-1 v1 h-1 v1 h-1 v-1 h-1 v-1 h-1 z" fill="#000"/>
+      </g>
+      <!-- 晕眩：黑色 X -->
+      <g class="expr expr-dizzy">
+        <path d="M49 40 l4 4 M53 40 l-4 4" stroke="#000" stroke-width="1.2"/>
+        <path d="M71 40 l3 4 M74 40 l-3 4" stroke="#000" stroke-width="1.2"/>
+      </g>
+      <!-- 思考：方点缩小 + 齿轮附件在头顶 -->
+      <g class="expr expr-think">
+        <rect x="49" y="41" width="4" height="2" fill="#000"/>
+        <rect x="71" y="41" width="3" height="2" fill="#000"/>
+      </g>
+      <!-- 提问/等批准：方点 + 挑眉 -->
+      <g class="expr expr-ask">
+        <rect x="49" y="40" width="4" height="4" fill="#000"/>
+        <rect x="71" y="40" width="3" height="4" fill="#000"/>
+        <rect x="48" y="37" width="5" height="1" fill="#000" transform="rotate(-12 50 37)"/>
+      </g>
+      <!-- 专注：方点横向拉长（眯眼盯屏幕） -->
+      <g class="expr expr-focus">
+        <rect x="48" y="41" width="6" height="2" fill="#000"/>
+        <rect x="70" y="41" width="5" height="2" fill="#000"/>
+      </g>
     </g>
-    <g class="cw-eye" fill="#000000">
-      <!-- 唯一的一对眼睛：跟着鼠标小幅移动（上午版本的干净形象） -->
-      <rect x="49" y="40" width="4" height="4"/>
-      <rect x="71" y="40" width="3" height="4"/>
-    </g>
-  </g>
-
-  <g class="cw-pose cw-typing-a">
-    <g class="cw-gray" fill="#8A8A8A">
-      <!-- 笔记本：屏幕（斜向阶梯）+ 键盘底座 -->
-      <rect x="30" y="52" width="3" height="2"/><rect x="31" y="54" width="3" height="2"/>
-      <rect x="32" y="56" width="3" height="2"/><rect x="33" y="58" width="3" height="2"/>
-      <rect x="34" y="60" width="3" height="2"/><rect x="35" y="62" width="3" height="2"/>
-      <rect x="33" y="64" width="11" height="2"/>
-    </g>
-    <g class="cw-body" fill="#D87656">
-      <rect x="44" y="35" width="30" height="1" fill="#EBC0AB"/>
-      <rect x="44" y="36" width="30" height="9"/>
-      <rect x="40" y="44" width="34" height="9"/>
-      <rect x="44" y="53" width="30" height="8"/>
-      <!-- 钳子（敲键盘，a 帧抬起 / b 帧下压） -->
-      <rect x="38" y="45" width="5" height="6"/>
-      <rect class="leg l1" x="44" y="61" width="5" height="9" fill="#DD876B"/>
-      <rect class="leg l2" x="52" y="61" width="5" height="9" fill="#DD876B"/>
-      <rect class="leg l3" x="62" y="61" width="4" height="9" fill="#DD876B"/>
-      <rect class="leg l4" x="69" y="61" width="5" height="9" fill="#DD876B"/>
-    </g>
-    <g class="cw-dark" fill="#B55F4C">
-      <!-- 右侧深色背脊（转身特征） -->
-      <rect x="71" y="36" width="3" height="25"/>
-    </g>
-    <g class="cw-eye" fill="#000000">
-      <rect x="46" y="40" width="4" height="4"/>
-      <rect x="58" y="40" width="3" height="4"/>
-    </g>
-  </g>
-
-  <g class="cw-pose cw-typing-b">
-    <g class="cw-gray" fill="#8A8A8A">
-      <!-- 笔记本：屏幕（斜向阶梯）+ 键盘底座 -->
-      <rect x="30" y="52" width="3" height="2"/><rect x="31" y="54" width="3" height="2"/>
-      <rect x="32" y="56" width="3" height="2"/><rect x="33" y="58" width="3" height="2"/>
-      <rect x="34" y="60" width="3" height="2"/><rect x="35" y="62" width="3" height="2"/>
-      <rect x="33" y="64" width="11" height="2"/>
-    </g>
-    <g class="cw-body" fill="#D87656">
-      <rect x="44" y="35" width="30" height="1" fill="#EBC0AB"/>
-      <rect x="44" y="36" width="30" height="9"/>
-      <rect x="40" y="44" width="34" height="9"/>
-      <rect x="44" y="53" width="30" height="8"/>
-      <!-- 钳子（敲键盘，a 帧抬起 / b 帧下压） -->
-      <rect x="38" y="51" width="5" height="6"/>
-      <rect class="leg l1" x="44" y="61" width="5" height="9" fill="#DD876B"/>
-      <rect class="leg l2" x="52" y="61" width="5" height="9" fill="#DD876B"/>
-      <rect class="leg l3" x="62" y="61" width="4" height="9" fill="#DD876B"/>
-      <rect class="leg l4" x="69" y="61" width="5" height="9" fill="#DD876B"/>
-    </g>
-    <g class="cw-dark" fill="#B55F4C">
-      <!-- 右侧深色背脊（转身特征） -->
-      <rect x="71" y="36" width="3" height="25"/>
-    </g>
-    <g class="cw-eye" fill="#000000">
-      <rect x="46" y="40" width="4" height="4"/>
-      <rect x="58" y="40" width="3" height="4"/>
-    </g>
-  </g>
-
-  <!-- 表情 overlay：画在「固定眼」位置（y39-43），跟随眼（y45-48）不受影响 -->
-  <g class="eye-track" fill="#000">
-    <g class="expr expr-default" style="display:none"></g>
-    <g class="expr expr-happy">
-      <rect x="49" y="40" width="4" height="4" fill="#D87656"/><rect x="71" y="40" width="3" height="4" fill="#D87656"/>
-      <rect x="49" y="40" width="4" height="2"/><rect x="71" y="40" width="3" height="2"/>
-    </g>
-    <g class="expr expr-shock">
-      <rect x="48" y="38" width="6" height="6" fill="#D87656"/><rect x="70" y="38" width="5" height="6" fill="#D87656"/>
-      <rect x="48" y="38" width="6" height="6"/><rect x="70" y="38" width="5" height="6"/>
-    </g>
-    <g class="expr expr-angry">
-      <rect x="49" y="40" width="4" height="4" fill="#D87656"/><rect x="71" y="40" width="3" height="4" fill="#D87656"/>
-      <rect x="49" y="41" width="4" height="3"/><rect x="71" y="41" width="3" height="3"/>
-      <rect x="48" y="37" width="5" height="1" transform="rotate(-18 50 37)"/>
-      <rect x="70" y="37" width="5" height="1" transform="rotate(18 72 37)"/>
-    </g>
-    <g class="expr expr-sleepy">
-      <rect x="49" y="40" width="4" height="4" fill="#D87656"/><rect x="71" y="40" width="3" height="4" fill="#D87656"/>
-      <rect x="49" y="42" width="4" height="1.5"/><rect x="71" y="42" width="3" height="1.5"/>
-    </g>
-    <g class="expr expr-love">
-      <rect x="49" y="40" width="4" height="4" fill="#D87656"/><rect x="71" y="40" width="3" height="4" fill="#D87656"/>
-      <path d="M49 41 h1 v-1 h2 v1 h1 v1 h-1 v1 h-1 v1 h-1 v-1 h-1 v-1 h-1 z"/>
-      <path d="M71 41 h1 v-1 h1 v1 h1 v1 h-1 v1 h-1 v1 h-1 v-1 h-1 v-1 h-1 z"/>
-    </g>
-    <g class="expr expr-dizzy">
-      <rect x="49" y="40" width="4" height="4" fill="#D87656"/><rect x="71" y="40" width="3" height="4" fill="#D87656"/>
-      <path d="M49 40 l4 4 M53 40 l-4 4" stroke="#000" stroke-width="1.2" fill="none"/>
-      <path d="M71 40 l3 4 M74 40 l-3 4" stroke="#000" stroke-width="1.2" fill="none"/>
-    </g>
-    <g class="expr expr-think">
-      <rect x="49" y="40" width="4" height="4" fill="#D87656"/><rect x="71" y="40" width="3" height="4" fill="#D87656"/>
-      <rect x="49" y="41" width="4" height="2"/><rect x="71" y="41" width="3" height="2"/>
-    </g>
-    <g class="expr expr-ask">
-      <rect x="48" y="36" width="5" height="1" transform="rotate(-12 50 36)"/>
-    </g>
-    <g class="expr expr-focus">
-      <rect x="49" y="40" width="4" height="4" fill="#D87656"/><rect x="71" y="40" width="3" height="4" fill="#D87656"/>
-      <rect x="48" y="41" width="6" height="2"/><rect x="70" y="41" width="5" height="2"/>
-    </g>
-  </g>
-
+    <!-- 流汗 / 惊讶符号等附件独立于眼睛，不覆盖脸 -->
+    </g><!-- /.crab-body -->
+  <!-- 附件：搜索镜 / 齿轮 / 键盘 / 问号 / 感叹号 / 汗珠 -->
   <g class="acc acc-search">
-    <circle cx="82" cy="39" r="4" fill="none" stroke="#F5C9A8" stroke-width="1.6"/>
-    <path d="M85 42 L87 44" stroke="#F5C9A8" stroke-width="1.6" stroke-linecap="round"/>
+    <circle cx="86" cy="38" r="5" fill="none" stroke="#CDE4FF" stroke-width="2"/>
+    <path d="M90 42 L94 46" stroke="#CDE4FF" stroke-width="2" stroke-linecap="round"/>
   </g>
-  <g class="acc acc-gear" stroke="#F5C9A8" fill="none">
-    <circle cx="82" cy="39" r="5.5" stroke-width="3" stroke-dasharray="2.4 1.9"/>
-    <circle cx="82" cy="39" r="1.6" fill="#F5C9A8" stroke="none"/>
+  <g class="acc acc-gear" stroke="#CDE4FF" fill="none">
+    <circle cx="86" cy="38" r="7" stroke-width="4" stroke-dasharray="3.1 2.4"/>
+    <circle cx="86" cy="38" r="2" fill="#CDE4FF" stroke="none"/>
   </g>
-  <g class="acc acc-qmark" stroke="#FF5252" stroke-width="3.5" fill="none" stroke-linecap="round">
-    <path d="M78 31 a5 5 0 1 1 8 5 c-2 1.5 -3 2.5 -3 4.5"/>
-    <circle cx="83" cy="45" r="2" fill="#FF5252" stroke="none"/>
+  <g class="acc acc-keyboard">
+    <rect x="37" y="61" width="48" height="9" rx="2" fill="#CDE4FF"/>
+    <circle cx="43" cy="65" r="1.1" fill="#D87656"/><circle cx="50" cy="65" r="1.1" fill="#D87656"/>
+    <circle cx="57" cy="65" r="1.1" fill="#D87656"/><circle cx="64" cy="65" r="1.1" fill="#D87656"/>
+    <circle cx="71" cy="65" r="1.1" fill="#D87656"/><circle cx="78" cy="65" r="1.1" fill="#D87656"/>
+    <rect x="53" y="67.5" width="16" height="1.5" rx="0.75" fill="#D87656" opacity=".35"/>
   </g>
-  <path class="bang" d="M79 27 h5 a1.5 1.5 0 0 1 1.5 1.5 v13 a1.5 1.5 0 0 1 -1.5 1.5 h-5 a1.5 1.5 0 0 1 -1.5 -1.5 v-13 a1.5 1.5 0 0 1 1.5 -1.5 Z M82 47 m-3 0 a3 3 0 1 0 6 0 a3 3 0 1 0 -6 0" fill="#FF5252"/>
-  <path class="sweat" d="M82 31 C86 36 87 38 82 41 C77 38 78 36 82 31 Z" fill="#F5C9A8"/>
+  <g class="acc acc-qmark" stroke="#FF5252" stroke-width="4.5" fill="none" stroke-linecap="round">
+    <path d="M80 30 a7 7 0 1 1 11 7 c-2.5 2 -4 3 -4 6"/>
+    <circle cx="87" cy="49" r="2.7" fill="#FF5252" stroke="none"/>
+  </g>
+  <path class="bang" d="M81 26 h7 a2 2 0 0 1 2 2 v18 a2 2 0 0 1 -2 2 h-7 a2 2 0 0 1 -2 -2 v-18 a2 2 0 0 1 2 -2 Z M85 54 m-4 0 a4 4 0 1 0 8 0 a4 4 0 1 0 -8 0" fill="#FF5252"/>
+  <path class="sweat" d="M86 32 C91 38 92 41 86 44 C80 41 81 38 86 32 Z" fill="#9FDCFF"/>
 </svg>`;
 }
 
@@ -366,10 +289,9 @@ const orb = document.getElementById('orb');
 const squash = document.getElementById('squash');
 const bubble = document.getElementById('bubble');
 const bubbleBody = document.getElementById('bubbleBody');
-squash.innerHTML = orbSvg().replace(/__ASSETS__/g, new URL('assets/', location.href).href);
+squash.innerHTML = orbSvg();
 
 function setExpr(e) { orb.dataset.expr = e; }
-orb.dataset.pose = 'idle';   // 初始待机姿态；working 时切 typing（掏出电脑敲键盘）
 
 /* ---------- 气泡（反向补偿窗口 zoom；装不下时收敛，但字号尽量不低于 12px） ---------- */
 let bubbleTimer = null;
@@ -491,43 +413,9 @@ function applyAgentState(next) {
   else if (agentState && state === 'walk') toIdle();     // 开工期间原地上班，不乱跑
   refreshFace();
 }
-/* ---------- 姿态系统：写代码(working) → 掏出电脑一直敲键盘；切状态 → 收起电脑 ----------
-   姿态是比表情更强的信号：打字期间表情/附件全部隐藏，只看它敲键盘。 */
-let currentPose = 'idle';
-let closeTimer = null;
-function setPose(p) {
-  if (p === currentPose) return;
-  clearTimeout(closeTimer);
-  if (p === 'typing') {
-    orb.classList.remove('cw-closing');
-    orb.dataset.pose = 'typing';   // 灰色笔记本从左上方滑入，a/b 两帧循环敲击
-  } else {
-    // 收起电脑：先让笔记本滑出消失，再切回 idle 姿态
-    if (currentPose === 'typing') {
-      orb.classList.add('cw-closing');
-      closeTimer = setTimeout(() => {
-        orb.classList.remove('cw-closing');
-        orb.dataset.pose = p;
-      }, 240);
-    } else {
-      orb.dataset.pose = p;
-    }
-  }
-  currentPose = p;
-}
-
 function refreshFace() {
   // 拖拽/睡觉（含类名残留）优先，agent 表情绝不允许盖上去
-  if (state === 'drag' || state === 'sleep' || orb.classList.contains('sleeping')) {
-    setPose('idle');
-    return;
-  }
-  if (agentState === 'working') {
-    setPose('typing');        // 写代码：掏出电脑持续敲键盘
-    setExpr('focus');         // 表情被姿态隐藏，留作兜底
-    return;
-  }
-  setPose('idle');            // 其他状态：收起电脑
+  if (state === 'drag' || state === 'sleep' || orb.classList.contains('sleeping')) return;
   if (agentState) setExpr(agentExprMap[agentState] || 'default');
   else setExpr('default');
 }
@@ -1017,25 +905,22 @@ let curEyeX = 0, curEyeY = 0;
 let targetBodyTilt = 0, curBodyTilt = 0;
 let targetBodyShiftX = 0, curBodyShiftX = 0;
 
-/* ---------- 只有一对眼睛，跟着鼠标小幅移动 ----------
-   关键：眼睛（.cw-eye）和表情 overlay（.eye-track）必须同步移动，
-   否则遮盖层错位会露出「上下两段」像两双眼睛 */
-function eyeTrack() {
-  return squash.querySelectorAll('.cw-eye, .eye-track');
-}
+function eyeTrack() { return squash.querySelector('.eye-track'); }
 
 function animLoop() {
   const lerpFactor = 0.22;
   const dEyeX = targetEyeX - curEyeX;
   const dEyeY = targetEyeY - curEyeY;
+  const dBodyTilt = targetBodyTilt - curBodyTilt;
+  const dBodyShift = targetBodyShiftX - curBodyShiftX;
 
   // 只有在数值实际变化时才更新计算与 DOM，静态时不做无效的 style 赋值，避免反复触发 DWM 重绘
   if (Math.abs(dEyeX) > 0.02 || Math.abs(dEyeY) > 0.02) {
     curEyeX += dEyeX * lerpFactor;
     curEyeY += dEyeY * lerpFactor;
-    const els = eyeTrack();
-    for (const el of els) {
-      el.style.transform = `translate(${curEyeX.toFixed(2)}px, ${curEyeY.toFixed(2)}px)`;
+    const eyeEl = eyeTrack();
+    if (eyeEl) {
+      eyeEl.style.transform = `translate(${curEyeX.toFixed(2)}px, ${curEyeY.toFixed(2)}px)`;
     }
   }
 
@@ -1049,11 +934,11 @@ petAPI.onCursor(({ x, y, wx, wy, areas }) => {
     targetEyeX = 0; targetEyeY = 0;
     return;
   }
-  // 眼睛在头部范围内小幅滑动（±2px），身体绝不跟随
+  // 只让眼珠在小眼窝里移动（±1.8px），身体绝不跟随鼠标倾斜/平移——那是蓝球行为，螃蟹横行不需要
   const dx = x - wx, dy = y - wy;
   const d = Math.hypot(dx, dy) || 1;
   const reach = 240 * curScale;
-  const t = Math.min(d / (reach / 1.6), 1) * 2;
+  const t = Math.min(d / (reach / 1.6), 1) * 1.8;
   targetEyeX = (dx / d) * t;
   targetEyeY = (dy / d) * t;
 });
