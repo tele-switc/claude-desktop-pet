@@ -1017,8 +1017,12 @@ let curEyeX = 0, curEyeY = 0;
 let targetBodyTilt = 0, curBodyTilt = 0;
 let targetBodyShiftX = 0, curBodyShiftX = 0;
 
-/* ---------- 只有一对眼睛，跟着鼠标小幅移动（上午版本的干净形象） ---------- */
-function eyeTrack() { return squash.querySelectorAll('.cw-eye'); }
+/* ---------- 只有一对眼睛，跟着鼠标小幅移动 ----------
+   关键：眼睛（.cw-eye）和表情 overlay（.eye-track）必须同步移动，
+   否则遮盖层错位会露出「上下两段」像两双眼睛 */
+function eyeTrack() {
+  return squash.querySelectorAll('.cw-eye, .eye-track');
+}
 
 function animLoop() {
   const lerpFactor = 0.22;
