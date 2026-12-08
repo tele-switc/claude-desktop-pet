@@ -1,7 +1,7 @@
 // Claude Code hook → Claude 桌宠状态桥
 // 从 stdin 读 hook 事件 JSON，按会话写状态文件（每会话一个，桌宠主进程每 500ms 轮询整个目录做聚合）
 // 顺带记录调用方进程 pid 链（父/祖），主进程探活：CLI 死了点立刻消失，不靠 TTL
-// 安装位置：~/.claude/hooks/pet-hook.cjs（由 config.toml 的 [[hooks]] 调用）
+// 安装位置：~/.claude/hooks/pet-hook.cjs（由 ~/.claude/settings.json 的 hooks 调用）
 const fs = require('fs');
 const os = require('os');
 const path = require('path');

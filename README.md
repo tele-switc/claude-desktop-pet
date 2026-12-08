@@ -16,6 +16,17 @@
 - **托盘图标**：macOS 菜单栏 / Windows 系统托盘
 - **超强提醒**：等批准/提问超时没人理，闪现到鼠标旁上蹿下跳
 - **跟着 Claude 桌面端在线**（Windows）：装了守护后，Claude 桌面端一开，桌宠自动出现在桌面（见下）
+- **写代码时掏出电脑敲键盘**：Claude Code 一调工具，螃蟹就转身面对电脑、拿出笔记本敲键盘；停下来就把电脑收起（见下）
+
+## 写代码时的「敲电脑」姿态
+
+Claude Code 一进入工作状态（调工具），桌宠会：
+
+1. **掏出电脑**——灰色笔记本从左上方滑入（0.28s 弹性展开）
+2. **转身敲键盘**——同一只螃蟹朝左转身、眼睛移到左缘盯着屏幕、钳子上下敲击（0.36s 循环）
+3. **切状态即收起**——一旦 Claude 停下（思考/搜索/提问/完成等），笔记本向右上方滑出消失，螃蟹转回正面待机
+
+这是形象之外唯一新增的姿态层，**像素形象本身完全没动**（仍是最初那张 112×73 原图的还原）。
 
 ## 跟着 Claude 桌面端自动上线（Windows）
 
@@ -100,13 +111,14 @@ npm test
 | 文件 | 作用 |
 | --- | --- |
 | `main.js` | 主进程：透明无边框窗口、置顶、托盘、右键菜单、窗口移动、大小位置模式持久化、联动轮询 |
-| `agent-hook.cjs` | Claude Code hook 自动安装逻辑 |
+| `agent-hook.cjs` | Claude Code hook 自动安装（写入 `~/.claude/settings.json` 的 JSON hooks 格式，合并保留用户已有 hooks） |
 | `agent-state.cjs` | 多会话 agent 状态聚合 |
 | `display-areas.cjs` | 多显示器几何 |
 | `mac-window.cjs` | macOS 原生窗口行为 |
 | `preload.js` | 预加载：只暴露桌宠需要的 IPC 通道 |
-| `index.html` | 渲染层：Claude 像素螃蟹矢量形象 + 行为状态机 |
-| `pet-hook.cjs` | Claude Code hooks 桥接脚本 |
+| `index.html` | 渲染层：Claude 像素螃蟹矢量形象 + 姿态系统（idle/typing）+ 行为状态机 |
+| `pet-hook.cjs` | Claude Code hooks 桥接脚本（事件 → 按会话写状态文件） |
+| `pet-watchdog.vbs` | Windows 守护：Claude 桌面端在线时自动拉起桌宠 |
 | `gen-icon.cjs` | 图标生成 |
 | `assets/` | 图标（Claude 蟹剪影） |
 
