@@ -2,6 +2,16 @@
 
 一只住在桌面上的像素小螃蟹，透明无边框置顶悬浮窗；完整行为代码克隆自 Kimi 小蓝球桌宠，仅将形象换成 Claude 像素螃蟹。
 
+## 下载（Windows 免安装）
+
+不想装 Node.js？直接下打包好的版本：
+
+1. 打开 [Releases](../../releases/latest)，下载 `claude-desktop-pet-v1.0.0-win-x64.zip`
+2. 解压到任意文件夹
+3. 双击 `Claude桌宠.exe`
+
+解压后体积约 261 MB，因为里面带了整个 Electron 运行时。想让它跟着 Claude 桌面端自动上线，再双击运行一次 `安装守护-桌宠随Claude.bat`（见下文）。
+
 ## 它会做什么（与原 Kimi 桌宠完全一致）
 
 - **螃蟹横行（claw walk）**：散步时像真螃蟹一样贴地横着走——四腿交替摆动、身体左右颠簸、朝行进方向转身；**不像 Kimi 蓝球那样蹦跳**。这是 Clawd（Claude Code 像素螃蟹吉祥物）的招牌动作，灵感来自 clawd-on-desk 的 `crabWalk` 状态。
@@ -68,7 +78,7 @@ Claude Code 一进入工作状态（调工具），桌宠会：
 
 > 本机实测：识别为 `Claude 桌面端`（`Claude (English).lnk`），CLI 也同时检测到。
 
-## 下载与使用
+## 从源码运行
 
 需要 Node.js ≥ 18。
 

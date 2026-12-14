@@ -1,6 +1,6 @@
 {
   "name": "claude-desktop-pet",
-  "version": "0.3.0",
+  "version": "1.0.0",
   "description": "非官方 Claude 小螃蟹桌宠——住在你的桌面上",
   "main": "main.js",
   "author": "张馨月",

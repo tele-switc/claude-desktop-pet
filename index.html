@@ -217,9 +217,11 @@ if (!window.petAPI) {
 
 /* ---------- Claude 本体（矢量，中心深外围浅，无嘴） ---------- */
 function orbSvg() {
-  return `<svg viewBox="22 32 72 42" aria-hidden="true" shape-rendering="crispEdges" style="image-rendering:pixelated">
+  return `<svg viewBox="12 32 84 42" aria-hidden="true" shape-rendering="crispEdges" style="image-rendering:pixelated">
   <!-- ===== 官方 Clawd 像素螃蟹（严格按 112x73 原图坐标还原）=====
-       idle 待机 / typing-a 打字(钳子抬起) / typing-b 打字(钳子下压) -->
+       idle 待机 / typing-a 打字(钳子抬起) / typing-b 打字(钳子下压)
+       打字姿态按官方录屏实测：手臂横梁 53px 不缩水、眼睛移至左缘 y37（凑近电脑）、
+       大块笔记本 x10-51、大钳子 x30-47 上下敲击 -->
   <g class="cw-pose cw-idle">
     <g class="cw-body" fill="#D87656">
       <rect x="44" y="35" width="36" height="1" fill="#EBC0AB"/>
@@ -235,57 +237,61 @@ function orbSvg() {
 
   <g class="cw-pose cw-typing-a">
     <g class="cw-gray" fill="#8A8A8A">
-      <rect x="26" y="46" width="4" height="2"/><rect x="28" y="48" width="4" height="2"/>
-      <rect x="30" y="50" width="4" height="2"/><rect x="32" y="52" width="4" height="2"/>
-      <rect x="34" y="54" width="4" height="2"/><rect x="36" y="56" width="4" height="2"/>
-      <rect x="38" y="58" width="4" height="2"/>
-      <rect x="32" y="60" width="14" height="3"/>
+      <!-- 笔记本（侧视）：屏幕立起 + 键盘底座 -->
+      <rect x="20" y="50" width="4" height="16"/>
+      <rect x="20" y="66" width="22" height="4"/>
+      <rect x="24" y="67" width="3" height="1.4" fill="#6E6E6E"/>
+      <rect x="29" y="67" width="3" height="1.4" fill="#6E6E6E"/>
+      <rect x="34" y="67" width="3" height="1.4" fill="#6E6E6E"/>
     </g>
     <g class="cw-body" fill="#D87656">
-      <rect x="44" y="35" width="30" height="1" fill="#EBC0AB"/>
-      <rect x="44" y="36" width="30" height="9"/>
-      <rect x="40" y="44" width="34" height="9"/>
-      <rect x="44" y="53" width="30" height="8"/>
-      <rect x="38" y="45" width="6" height="7"/>
+      <rect x="44" y="35" width="36" height="1" fill="#EBC0AB"/>
+      <rect x="44" y="36" width="36" height="9"/>
+      <rect x="35" y="44" width="53" height="9"/>
+      <rect x="44" y="53" width="36" height="8"/>
+      <!-- 钳子从横梁左缘伸向键盘（a 抬起 / b 下压） -->
+      <rect x="26" y="54" width="9" height="6"/>
       <rect class="leg l1" x="44" y="61" width="5" height="9" fill="#DD876B"/>
-      <rect class="leg l2" x="52" y="61" width="5" height="9" fill="#DD876B"/>
-      <rect class="leg l3" x="62" y="61" width="4" height="9" fill="#DD876B"/>
-      <rect class="leg l4" x="69" y="61" width="5" height="9" fill="#DD876B"/>
+      <rect class="leg l2" x="53" y="61" width="5" height="9" fill="#DD876B"/>
+      <rect class="leg l3" x="66" y="61" width="5" height="9" fill="#DD876B"/>
+      <rect class="leg l4" x="75" y="61" width="5" height="9" fill="#DD876B"/>
     </g>
     <g class="cw-dark" fill="#B55F4C">
-      <rect x="71" y="36" width="3" height="25"/>
+      <rect x="85" y="36" width="3" height="25"/>
     </g>
     <g class="cw-eye" fill="#000000">
-      <rect x="45" y="40" width="4" height="4"/>
-      <rect x="54" y="40" width="3" height="4"/>
+      <rect x="46" y="41" width="4" height="4"/>
+      <rect x="68" y="41" width="3" height="4"/>
     </g>
   </g>
 
   <g class="cw-pose cw-typing-b">
     <g class="cw-gray" fill="#8A8A8A">
-      <rect x="26" y="46" width="4" height="2"/><rect x="28" y="48" width="4" height="2"/>
-      <rect x="30" y="50" width="4" height="2"/><rect x="32" y="52" width="4" height="2"/>
-      <rect x="34" y="54" width="4" height="2"/><rect x="36" y="56" width="4" height="2"/>
-      <rect x="38" y="58" width="4" height="2"/>
-      <rect x="32" y="60" width="14" height="3"/>
+      <!-- 笔记本（侧视）：屏幕立起 + 键盘底座 -->
+      <rect x="20" y="50" width="4" height="16"/>
+      <rect x="20" y="66" width="22" height="4"/>
+      <rect x="24" y="67" width="3" height="1.4" fill="#6E6E6E"/>
+      <rect x="29" y="67" width="3" height="1.4" fill="#6E6E6E"/>
+      <rect x="34" y="67" width="3" height="1.4" fill="#6E6E6E"/>
     </g>
     <g class="cw-body" fill="#D87656">
-      <rect x="44" y="35" width="30" height="1" fill="#EBC0AB"/>
-      <rect x="44" y="36" width="30" height="9"/>
-      <rect x="40" y="44" width="34" height="9"/>
-      <rect x="44" y="53" width="30" height="8"/>
-      <rect x="38" y="51" width="6" height="7"/>
+      <rect x="44" y="35" width="36" height="1" fill="#EBC0AB"/>
+      <rect x="44" y="36" width="36" height="9"/>
+      <rect x="35" y="44" width="53" height="9"/>
+      <rect x="44" y="53" width="36" height="8"/>
+      <!-- 钳子从横梁左缘伸向键盘（a 抬起 / b 下压） -->
+      <rect x="26" y="60" width="9" height="7"/>
       <rect class="leg l1" x="44" y="61" width="5" height="9" fill="#DD876B"/>
-      <rect class="leg l2" x="52" y="61" width="5" height="9" fill="#DD876B"/>
-      <rect class="leg l3" x="62" y="61" width="4" height="9" fill="#DD876B"/>
-      <rect class="leg l4" x="69" y="61" width="5" height="9" fill="#DD876B"/>
+      <rect class="leg l2" x="53" y="61" width="5" height="9" fill="#DD876B"/>
+      <rect class="leg l3" x="66" y="61" width="5" height="9" fill="#DD876B"/>
+      <rect class="leg l4" x="75" y="61" width="5" height="9" fill="#DD876B"/>
     </g>
     <g class="cw-dark" fill="#B55F4C">
-      <rect x="71" y="36" width="3" height="25"/>
+      <rect x="85" y="36" width="3" height="25"/>
     </g>
     <g class="cw-eye" fill="#000000">
-      <rect x="45" y="40" width="4" height="4"/>
-      <rect x="54" y="40" width="3" height="4"/>
+      <rect x="46" y="41" width="4" height="4"/>
+      <rect x="68" y="41" width="3" height="4"/>
     </g>
   </g>
 
@@ -492,6 +498,9 @@ function setPose(p) {
   if (p === 'typing') {
     orb.classList.remove('cw-closing');
     orb.dataset.pose = 'typing';
+    // 打字姿态眼睛位置是设计好的，冻结眼珠追踪（否则眼珠会飘出头外）
+    targetEyeX = targetEyeY = curEyeX = curEyeY = 0;
+    squash.querySelectorAll('.cw-eye').forEach(e => e.style.transform = '');
   } else {
     // 收起电脑：先让笔记本滑出消失，再切回 idle
     if (currentPose === 'typing') {
@@ -1033,7 +1042,7 @@ requestAnimationFrame(animLoop);
 
 petAPI.onCursor(({ x, y, wx, wy, areas }) => {
   winCX = wx; winCY = wy; winAreas = areas;
-  if (pressing || state === 'sleep' || orb.classList.contains('sleeping')) {
+  if (pressing || state === 'sleep' || orb.classList.contains('sleeping') || currentPose === 'typing') {
     targetEyeX = 0; targetEyeY = 0;
     return;
   }
