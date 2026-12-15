@@ -4,3 +4,6 @@ dist/
 .DS_Store
 shot-*.png
 screen-info.json
+_*.py
+_*.cjs
+_*.png
