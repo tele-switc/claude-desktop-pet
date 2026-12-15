@@ -217,7 +217,7 @@ if (!window.petAPI) {
 
 /* ---------- Claude 本体（矢量，中心深外围浅，无嘴） ---------- */
 function orbSvg() {
-  return `<svg viewBox="12 32 84 42" aria-hidden="true" shape-rendering="crispEdges" style="image-rendering:pixelated">
+  return `<svg viewBox="8 32 88 42" aria-hidden="true" shape-rendering="crispEdges" style="image-rendering:pixelated">
   <!-- ===== 官方 Clawd 像素螃蟹（严格按 112x73 原图坐标还原）=====
        idle 待机 / typing-a 打字(钳子抬起) / typing-b 打字(钳子下压)
        打字姿态按官方录屏实测：手臂横梁 53px 不缩水、眼睛移至左缘 y37（凑近电脑）、
@@ -235,65 +235,9 @@ function orbSvg() {
     </g>
   </g>
 
-  <g class="cw-pose cw-typing-a">
-    <g class="cw-gray" fill="#8A8A8A">
-      <!-- 笔记本（侧视）：屏幕立起 + 键盘底座 -->
-      <rect x="20" y="50" width="4" height="16"/>
-      <rect x="20" y="66" width="22" height="4"/>
-      <rect x="24" y="67" width="3" height="1.4" fill="#6E6E6E"/>
-      <rect x="29" y="67" width="3" height="1.4" fill="#6E6E6E"/>
-      <rect x="34" y="67" width="3" height="1.4" fill="#6E6E6E"/>
-    </g>
-    <g class="cw-body" fill="#D87656">
-      <rect x="44" y="35" width="36" height="1" fill="#EBC0AB"/>
-      <rect x="44" y="36" width="36" height="9"/>
-      <rect x="35" y="44" width="53" height="9"/>
-      <rect x="44" y="53" width="36" height="8"/>
-      <!-- 钳子从横梁左缘伸向键盘（a 抬起 / b 下压） -->
-      <rect x="26" y="54" width="9" height="6"/>
-      <rect class="leg l1" x="44" y="61" width="5" height="9" fill="#DD876B"/>
-      <rect class="leg l2" x="53" y="61" width="5" height="9" fill="#DD876B"/>
-      <rect class="leg l3" x="66" y="61" width="5" height="9" fill="#DD876B"/>
-      <rect class="leg l4" x="75" y="61" width="5" height="9" fill="#DD876B"/>
-    </g>
-    <g class="cw-dark" fill="#B55F4C">
-      <rect x="85" y="36" width="3" height="25"/>
-    </g>
-    <g class="cw-eye" fill="#000000">
-      <rect x="46" y="41" width="4" height="4"/>
-      <rect x="68" y="41" width="3" height="4"/>
-    </g>
-  </g>
+  <g class="cw-pose cw-typing-a"><image href="__ASSETS__/clawd-typing-a.png" x="0" y="23" width="90" height="60" style="image-rendering:pixelated"/></g>
 
-  <g class="cw-pose cw-typing-b">
-    <g class="cw-gray" fill="#8A8A8A">
-      <!-- 笔记本（侧视）：屏幕立起 + 键盘底座 -->
-      <rect x="20" y="50" width="4" height="16"/>
-      <rect x="20" y="66" width="22" height="4"/>
-      <rect x="24" y="67" width="3" height="1.4" fill="#6E6E6E"/>
-      <rect x="29" y="67" width="3" height="1.4" fill="#6E6E6E"/>
-      <rect x="34" y="67" width="3" height="1.4" fill="#6E6E6E"/>
-    </g>
-    <g class="cw-body" fill="#D87656">
-      <rect x="44" y="35" width="36" height="1" fill="#EBC0AB"/>
-      <rect x="44" y="36" width="36" height="9"/>
-      <rect x="35" y="44" width="53" height="9"/>
-      <rect x="44" y="53" width="36" height="8"/>
-      <!-- 钳子从横梁左缘伸向键盘（a 抬起 / b 下压） -->
-      <rect x="26" y="60" width="9" height="7"/>
-      <rect class="leg l1" x="44" y="61" width="5" height="9" fill="#DD876B"/>
-      <rect class="leg l2" x="53" y="61" width="5" height="9" fill="#DD876B"/>
-      <rect class="leg l3" x="66" y="61" width="5" height="9" fill="#DD876B"/>
-      <rect class="leg l4" x="75" y="61" width="5" height="9" fill="#DD876B"/>
-    </g>
-    <g class="cw-dark" fill="#B55F4C">
-      <rect x="85" y="36" width="3" height="25"/>
-    </g>
-    <g class="cw-eye" fill="#000000">
-      <rect x="46" y="41" width="4" height="4"/>
-      <rect x="68" y="41" width="3" height="4"/>
-    </g>
-  </g>
+  <g class="cw-pose cw-typing-b"><image href="__ASSETS__/clawd-typing-b.png" x="0" y="23" width="90" height="60" style="image-rendering:pixelated"/></g>
 
   <!-- 表情 overlay：叠在 idle 姿态的眼睛位置（x49/x71, y40） -->
   <g class="eye-track" fill="#000">
@@ -364,7 +308,7 @@ const orb = document.getElementById('orb');
 const squash = document.getElementById('squash');
 const bubble = document.getElementById('bubble');
 const bubbleBody = document.getElementById('bubbleBody');
-squash.innerHTML = orbSvg();
+squash.innerHTML = orbSvg().replace(/__ASSETS__/g, new URL('assets/', location.href).href);
 
 function setExpr(e) { orb.dataset.expr = e; }
 orb.dataset.pose = 'idle';   // 初始待机；working 时切 typing（掏出电脑敲键盘）
