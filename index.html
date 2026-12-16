@@ -1433,7 +1433,9 @@ function cwRenderFrame(ctx, sim) {
   const dpr = window.devicePixelRatio || 1;
   ctx.save();
   ctx.translate(CW_ANCHOR.x * dpr, CW_ANCHOR.y * dpr);
-  ctx.scale(CW_UNIT * dpr, CW_UNIT * dpr);
+  // 伞盖最高到 -44 sprite 单位：240 窗口头顶只有 164px → 降落伞/翼装按比例缩一点才装得下
+  const cwFit = sim.gear === 'parachute' ? 0.62 : (sim.gear === 'wingsuit' ? 0.86 : 1);
+  ctx.scale(CW_UNIT * dpr * cwFit, CW_UNIT * dpr * cwFit);
   const paint = (col, x, y, w, h) => { ctx.fillStyle = col; ctx.fillRect(x, y, w, h); };
   /* 落地尘土（官方 WG 开头） */
   for (const p of sim.puffs) {
@@ -1483,8 +1485,19 @@ function cwPointerVelocity(tNow) {
 }
 function cwRelease() {
   if (!cwSim) return;
+  // 官方行为：松手后不一定飞回——约一半概率直接被放到新位置（移走），一半概率飞回原位
+  if (Math.random() < 0.5) { cwStayPut(); return; }
   cwSim.release(cwPointerVelocity(performance.now()));
   cwLastT = performance.now();
+}
+function cwStayPut() {
+  cancelAnimationFrame(cwRaf);
+  if (cwCtx) cwCtx.clearRect(0, 0, cwCv.width, cwCv.height);
+  cwCv.classList.remove('on');
+  orb.classList.remove('cw-fly');
+  cwSim = null;
+  petAPI.dragEnd();
+  cwAfterLand();
 }
 function cwTick() {
   if (!cwSim) return;
