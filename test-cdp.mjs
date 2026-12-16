@@ -181,16 +181,19 @@ try {
   check('T10 右键后 y 不跟鼠标', f1.y - f0.y, 0, 0);
   checkTrue('T10 未进入拖拽态', f1state !== 'drag', `state=${f1state}`);
 
-  // --- T11: 拖拽松手 20% 概率晕眩（控 Math.random 走两个分支） ---
+  // --- T11: 拖拽松手 → Clawd 式飞回原位（hop）→ 落地 20% 概率晕眩（控 Math.random 走两个分支） ---
   const dragOnce = () => evl(`{
     const o = document.getElementById('orb');
     o.dispatchEvent(new PointerEvent('pointerdown', {clientX: 150, clientY: 150, screenX: 500, screenY: 500, bubbles: true}));
     window.dispatchEvent(new PointerEvent('pointermove', {clientX: 90, clientY: 120, screenX: 440, screenY: 470, bubbles: true}));
     window.dispatchEvent(new PointerEvent('pointerup', {bubbles: true}));
   }`);
+  const waitCwLand = async () => { for (let i = 0; i < 160; i++) { if (await evl(`cwSim === null`)) return true; await sleep(50); } return false; };
   await evl(`clearTimers(); state = 'idle'; setExpr('default'); window.__r = Math.random; Math.random = () => 0.1;`);
   await dragOnce();
-  await sleep(200);
+  const landed1 = await waitCwLand();
+  checkTrue('T11 松手后 Clawd 飞回落地', landed1, 'cwSim 超时未落地');
+  await sleep(100);
   const t11a = await evl(`document.getElementById('orb').dataset.expr`);
   checkTrue('T11 松手低概率分支晕眩', t11a === 'dizzy', `expr=${t11a}`);
   await sleep(900);
@@ -198,7 +201,9 @@ try {
   checkTrue('T11 晕眩后回神', t11b === 'default', `expr=${t11b}`);
   await evl(`clearTimers(); state = 'idle'; setExpr('default'); Math.random = () => 0.9;`);
   await dragOnce();
-  await sleep(200);
+  const landed2 = await waitCwLand();
+  checkTrue('T11 二次拖拽飞回落地', landed2, 'cwSim 超时未落地');
+  await sleep(100);
   const t11c = await evl(`document.getElementById('orb').dataset.expr`);
   checkTrue('T11 松手高概率分支不晕', t11c === 'default', `expr=${t11c}`);
   await evl(`Math.random = window.__r;`);

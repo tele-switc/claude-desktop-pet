@@ -172,6 +172,12 @@
     100% { opacity: 0; transform: translate(8px, -14px) scale(1.15); }
   }
 
+  /* ===== 复刻 Claude Desktop 的 Clawd：拎起来→松手→飞回原位 =====
+     飞行/被拎期间用 canvas 画官方姿势（举手机/降落伞/喷气背包/翼装），隐藏原 SVG */
+  #cwCanvas { position: fixed; left: 0; top: 0; width: 240px; height: 240px; pointer-events: none; display: none; z-index: 6; }
+  #cwCanvas.on { display: block; }
+  .orb.cw-fly .squash, .orb.cw-fly .zzz { visibility: hidden; }
+
   .bubble {
     /* 气泡底边锚在螃蟹头顶上方（约距顶 60px），绝不压住方眼睛 */
     position: absolute; bottom: 180px; left: 50%; transform: translateX(-50%) scale(0);
@@ -203,6 +209,7 @@
     <div class="squash breathe" id="squash"></div>
     <div class="zzz" id="zzz"><span>z</span><span>Z</span><span>z</span></div>
   </div>
+  <canvas id="cwCanvas"></canvas>
   <div class="bubble" id="bubble"><div class="bubble-body" id="bubbleBody"></div></div>
 <script>
 /* ---------- 浏览器兜底：直接双击 index.html 也能预览（只是不会满屏走） ---------- */
@@ -447,7 +454,26 @@ function fitFontPx(text) {
   const cMax = Math.min(236 / w, 68 / 31);
   return 13 * Math.min(1 / curScale, cMax) * curScale;
 }
+// 【复刻 Clawd】「从别的会话 → 新会话」时伸懒腰：官方是 Clawd-Stretching（Lottie 6 秒）
+let seenSessionIds = null;
+function cwStretchEmote() {
+  if (state === 'drag' || cwSim) return;
+  try {
+    squash.animate([
+      { transform: 'scale(1,1)' },
+      { transform: 'scale(1.10,.88)' },
+      { transform: 'scale(.86,1.30)' },
+      { transform: 'scale(1.06,.95)' },
+      { transform: 'scale(1,1)' }
+    ], { duration: 1100, easing: 'ease-in-out' });
+  } catch (e) {}
+}
 function updateSessions(list) {
+  if (seenSessionIds) {
+    const added = list.filter(x => !seenSessionIds.has(x.id));
+    if (added.length) cwStretchEmote();   // 新会话冒头 → 伸懒腰
+  }
+  seenSessionIds = new Set(list.map(x => x.id));
   const prevDone = new Set(agentSessions.filter(x => x.state === 'done').map(x => x.id));
   for (const x of list) {
     if (x.state === 'done' && !prevDone.has(x.id)) {
@@ -883,10 +909,13 @@ window.addEventListener('pointermove', e => {
     squash.classList.remove('hop');
     squash.style.transition = 'transform .08s';
     setExpr('shock');
+    cwStart(e.screenX - pressX, e.screenY - pressY);   // 拎起来（复刻 Clawd carried）
   }
   if (dragging) {
     // 拎着超过 3 秒不放：从震惊变流汗
     if (performance.now() - dragStartT > 3000 && orb.dataset.expr === 'shock') setExpr('sweat');
+    cwPointerSample(e.screenX, e.screenY, e.timeStamp);
+    if (cwSim) cwSim.at = { x: (e.screenX - pressX) / (CW_SS * curScale), y: (e.screenY - pressY) / (CW_SS * curScale) };
     petAPI.dragTo({ dx: e.screenX - pressX, dy: e.screenY - pressY });
     const now = performance.now();
     const dt = Math.max(now - lastT, 1);
@@ -933,7 +962,6 @@ function onPointerEnd(e) {
   }
   if (!pressing) return;
   pressing = false;
-  if (petAPI.dragEnd) petAPI.dragEnd();
   petAPI.remindSuppress(false); // 松手恢复闪现
 
   if (dragging) {
@@ -943,23 +971,32 @@ function onPointerEnd(e) {
     if (!el || (!el.closest('#orb') && !el.closest('#bubble'))) {
       setMouseIgnoreState(true);
     }
-    squash.style.transition = '';
-    squash.style.transform = '';
-    squash.classList.add('wobble');
-    setTimeout(() => squash.classList.remove('wobble'), 720);
-    toIdle(); // 先回 idle，refreshFace 才不会被 drag 守卫拦住
-    if (mode === 'peek') {
-      startPeek(); // 探头模式拖拽松手：重新吸附最近的边（左/右/顶，绝无底边）
-    }
-    if (reminding) { squash.classList.remove('breathe'); squash.classList.add('hop'); } // 还在提醒就恢复蹦跶
-    // 松手落地：20% 概率晕一下
-    if (Math.random() < .2) {
-      setExpr('dizzy');
-      setTimeout(() => { if (orb.dataset.expr === 'dizzy') refreshFace(); }, 900);
+    if (cwSim) {
+      // 【复刻 Clawd】松手 → 按距离/速度选 hop / jetpack / wingsuit / parachute 飞回原位
+      squash.style.transition = '';
+      squash.style.transform = '';
+      cwRelease();          // 起飞；落地后由 cwAfterLand() 接管收尾（含 toIdle / 20% 晕）
     } else {
-      refreshFace();
+      if (petAPI.dragEnd) petAPI.dragEnd();
+      squash.style.transition = '';
+      squash.style.transform = '';
+      squash.classList.add('wobble');
+      setTimeout(() => squash.classList.remove('wobble'), 720);
+      toIdle(); // 先回 idle，refreshFace 才不会被 drag 守卫拦住
+      if (mode === 'peek') {
+        startPeek(); // 探头模式拖拽松手：重新吸附最近的边（左/右/顶，绝无底边）
+      }
+      if (reminding) { squash.classList.remove('breathe'); squash.classList.add('hop'); } // 还在提醒就恢复蹦跶
+      // 松手落地：20% 概率晕一下
+      if (Math.random() < .2) {
+        setExpr('dizzy');
+        setTimeout(() => { if (orb.dataset.expr === 'dizzy') refreshFace(); }, 900);
+      } else {
+        refreshFace();
+      }
     }
   } else {
+    if (petAPI.dragEnd) petAPI.dragEnd();
     // 纯点击：双击唤醒桌面端，单击戳一戳互动
     handlePetClick(e);
   }
@@ -1100,6 +1137,392 @@ function triggerPettingReaction() {
     blinkLoop();
   }, 2600 + Math.random() * 3200);
 })();
+
+/* ============================================================
+   【复刻】Claude Desktop 的 resident Clawd：拎起来 → 松手 → 4 种方式飞回家
+   物理/数值/姿势逐字移植自官方 dragClawd（ion-dist 内嵌 bundle）。
+   内部单位沿用官方「sprite px」，上屏乘 CW_SS。
+   ============================================================ */
+const CW_SS = 4.06;                 // 官方 1px ≈ 我们 4.06 CSS px（官方爪宽 35px vs 我们 142px）
+const CW_UNIT = CW_SS * 1.4545;     // 官方 sprite 单位 → 我们 CSS px
+const CW_G = 1500;                  // 重力
+const CW_SETTLE = { parachute: .92, wingsuit: .75, jetpack: .75, hop: .6 };
+const CW_C = {
+  body: '#d87656', eye: '#000000', grey: '#8b8b8b', dark: '#5f5e5a', wing: '#c6613f',
+  cream: '#ebdbbc', white: '#dcdad2', flame: '#e8743b', flame2: '#f2b84b'
+};
+const CW_ANCHOR = { x: 120, y: 164 };   // 蟹脚抓地点，窗口 CSS 坐标（与 idle SVG 脚底一致）
+function cwClamp(v, a, b) { return Math.min(Math.max(v, a), b); }
+function cwSmooth(k, t) { return 1 - Math.exp(-k * t); }
+/* 官方 UM：松手瞬间按「离家的高度 r / 水平距离 i / 速度」选飞行方式 */
+function cwPickGear(at, vel) {
+  const r = -at.y, i = Math.abs(at.x);
+  if (r < 64) return (r > -6 && i < 150) ? 'hop' : 'jetpack';
+  if (Math.abs(vel.x) > 650) return 'wingsuit';
+  if (i > 3.5 * r) return 'jetpack';
+  return 'parachute';
+}
+
+class ClawdSim {
+  constructor(at) {
+    this.phase = 'carried'; this.velocity = { x: 0, y: 0 };
+    this.time = 0; this.phaseTime = 0; this.lean = 0; this.thrust = 0;
+    this.progress = 0; this.puffs = []; this.leanVelocity = 0;
+    this.startedAt = 0; this.duration = 1;
+    this.from = { x: 0, y: 0 }; this.goal = { x: 0, y: 0 };
+    this.leave = { x: 0, y: 0 }; this.arrive = { x: 0, y: 0 };
+    this.lastPuffAt = 0; this.at = at; this.gear = undefined;
+  }
+  get isHome() { return this.phase === 'landed' && this.phaseTime > CW_SETTLE[this.gear || 'hop']; }
+  carry(pos, vel) {
+    if (this.phase !== 'carried') { this.enter('carried'); this.gear = undefined; }
+    this.at = pos; this.velocity = vel;
+  }
+  release(vel) {
+    const n = -Math.sqrt(2 * CW_G * Math.max(0, this.at.y - 72));
+    this.velocity = { x: cwClamp(vel.x, -1600, 1600), y: cwClamp(vel.y, Math.max(n, -1100), 300) };
+    this.gear = cwPickGear(this.at, this.velocity);
+    const r = Math.hypot(this.at.x, this.at.y);
+    switch (this.gear) {
+      case 'parachute': this.enter('falling'); break;
+      case 'jetpack': this.enter('starting'); break;
+      case 'hop': this.startCurve({ x: 0, y: 0 }, cwClamp(.32 + r / 600, .34, .6)); this.enter('flying'); break;
+      case 'wingsuit': this.startCurve({ x: 0, y: 0 }, cwClamp(.9 + r / 520, 1.3, 2.8)); this.aimGlide(); this.enter('flying'); break;
+    }
+  }
+  step(e) {
+    this.time += e; this.phaseTime += e;
+    if (this.phase === 'landed') {
+      const k = cwSmooth(18, e);
+      this.at = { x: this.at.x * (1 - k), y: this.at.y * (1 - k) };
+    } else if (this.phase === 'carried') {
+      const k = Math.exp(-12 * e);
+      this.velocity = { x: this.velocity.x * k, y: this.velocity.y * k };
+    } else this.fly(e);
+    this.swing(e); this.drift(e);
+  }
+  enter(p) { this.phase = p; this.phaseTime = 0; }
+  fly(e) {
+    switch (this.gear) {
+      case 'parachute': this.flyParachute(e); break;
+      case 'jetpack': this.flyJetpack(e); break;
+      default: this.followCurve(e);
+    }
+  }
+  move(e) { this.at = { x: this.at.x + this.velocity.x * e, y: this.at.y + this.velocity.y * e }; }
+  land() {
+    this.velocity = { x: 0, y: 0 }; this.lean = 0; this.leanVelocity = 0; this.enter('landed');
+    for (const t of [-1, 1]) for (const n of [1, 2])
+      this.puff({ x: t * 9 * 1.4545454545, y: -2 }, { x: t * 55 * n, y: -14 * n }, .3 + .08 * n);
+  }
+  flyParachute(e) {
+    if (this.phase !== 'falling') {
+      if (this.phase === 'starting' && this.phaseTime > .34) this.enter('flying');
+      this.followCurve(e); return;
+    }
+    this.velocity.y += CW_G * e;
+    this.velocity.x *= Math.exp(-2.5 * e);
+    this.move(e);
+    const n = Math.max(1, -this.at.y);
+    if ((this.velocity.y > 0 && this.phaseTime > .2) || n < 70) {
+      const t = Math.abs(this.at.x);
+      this.startCurve({ x: 0, y: 0 }, cwClamp(Math.max(n / 120, t / 300), 1.2, 4));
+      this.leave = { x: .5 * this.velocity.x * this.duration, y: cwClamp(this.velocity.y * this.duration, 0, 1.2 * n) };
+      this.arrive = { x: 0, y: .8 * n };
+      this.enter('starting');
+    }
+  }
+  flyJetpack(e) {
+    if (this.phase === 'starting') {
+      this.thrust = .2;
+      this.velocity.x *= Math.exp(-9 * e);
+      this.velocity.y = this.velocity.y * Math.exp(-9 * e) + 900 * e;
+      this.move(e);
+      if (this.phaseTime > .25) this.enter('flying');
+      return;
+    }
+    const n = this.phase === 'settling';
+    const r = { x: 0, y: n ? 3 : -36 };
+    const [i, a] = n ? [44, 11] : [20, 7.2];
+    const o = { x: i * (r.x - this.at.x) - a * this.velocity.x, y: i * (r.y - this.at.y) - a * this.velocity.y };
+    const s = Math.hypot(o.x, o.y);
+    const c = Math.min(1, 2600 / Math.max(s, 1));
+    this.velocity.x += o.x * c * e; this.velocity.y += o.y * c * e;
+    const l = Math.hypot(r.x - this.at.x, r.y - this.at.y);
+    const u = Math.hypot(this.velocity.x, this.velocity.y);
+    const d = Math.min(1, (40 + 30 * Math.sqrt(l)) / u);
+    this.velocity.x *= d; this.velocity.y *= d;
+    this.thrust = n ? .35 : cwClamp(Math.max(.55 - o.y * c / 1400, Math.hypot(this.velocity.x, this.velocity.y) / 800), .4, 1);
+    this.move(e);
+    const f = Math.abs(r.x - this.at.x) < 6 && (n ? this.at.y >= -1 : Math.abs(r.y - this.at.y) < 10 && Math.hypot(this.velocity.x, this.velocity.y) < 140);
+    if (n && f) this.land(); else if (f) this.enter('settling');
+  }
+  curveAt(e) {
+    const [t, n, r, i] = [2 * e ** 3 - 3 * e ** 2 + 1, e ** 3 - 2 * e ** 2 + e, 3 * e ** 2 - 2 * e ** 3, e ** 3 - e ** 2];
+    const a = k => t * this.from[k] + n * this.leave[k] + r * this.goal[k] + i * this.arrive[k];
+    return { x: a('x'), y: a('y') };
+  }
+  startCurve(goal, dur) { this.from = this.at; this.goal = goal; this.startedAt = this.time; this.duration = dur; }
+  aimGlide() {
+    for (let a = 1; a > .05; a *= .82) {
+      this.leave = { x: this.velocity.x * this.duration * a, y: cwClamp(this.velocity.y * this.duration, -1400, this.goal.y - this.from.y) * a };
+      const o = Math.sign(this.goal.x - this.from.x - this.leave.x * .3) || 1;
+      this.arrive = { x: o * 190 * this.duration * a, y: .9 * (this.goal.y - this.from.y) * a };
+      const ok = Array.from({ length: 25 }, (_, t) => this.curveAt(t / 25))
+        .every(({ x, y }) => x > 34 && y > Math.min(72, this.from.y - 1) && y <= this.goal.y + 1);
+      if (ok) return;
+    }
+  }
+  followCurve(e) {
+    this.goal = { x: this.goal.x * (1 - cwSmooth(8, e)), y: this.goal.y * (1 - cwSmooth(8, e)) };
+    this.progress = cwClamp((this.time - this.startedAt) / this.duration, 0, 1);
+    const n = this.progress, r = this.at;
+    this.at = this.gear === 'hop'
+      ? { x: this.from.x + (this.goal.x - this.from.x) * n, y: this.from.y + (this.goal.y - this.from.y) * n * n - 52 * n * (1 - n) }
+      : this.curveAt(this.gear === 'wingsuit' ? 1 - (1 - n) ** 1.25 : n);
+    this.velocity = { x: (this.at.x - r.x) / Math.max(e, .001), y: (this.at.y - r.y) / Math.max(e, .001) };
+    if (n === 1) this.land();
+  }
+  swing(e) {
+    if (this.phase === 'landed') return;
+    let n = cwClamp(-this.velocity.x * .009, -4, 4);
+    if (this.gear === 'parachute' && this.phase !== 'falling') {
+      const t = cwClamp(-this.at.y / 90, 0, 1);
+      n = cwClamp(-this.velocity.x * .006, -3, 3) + Math.sin(this.time * 3.4) * 2.4 * t;
+    }
+    this.leanVelocity += ((n - this.lean) * 130 - this.leanVelocity * 9) * e;
+    this.lean += this.leanVelocity * e;
+  }
+  puff(p, v, life) { this.puffs.push({ x: p.x, y: p.y, vx: v.x, vy: v.y, life, age: 0 }); }
+  drift(e) {
+    if (this.gear === 'jetpack' && this.phase !== 'carried' && this.phase !== 'landed' && this.time - this.lastPuffAt > 1 / 36) {
+      this.lastPuffAt = this.time;
+      for (const s of [-1, 1]) this.puff({ x: this.at.x + s * 11 * 1.4545, y: this.at.y + 8 }, { x: s * 8, y: 70 }, .28);
+    }
+    for (const t of this.puffs) { t.age += e; t.vx *= Math.exp(-6 * e); t.vy *= Math.exp(-6 * e); t.x += t.vx * e; t.y += t.vy * e; }
+    this.puffs = this.puffs.filter(p => p.age < p.life);
+  }
+}
+
+/* ---------- 官方像素画（sprite 单位坐标；paint(color,x,y,w,h) 落笔） ---------- */
+function cwUP(e) { return Math.floor(e * 12); }
+function cwEyes(paint, kind, x, y) {
+  for (const i of [x - 6, x + 4]) {
+    if (kind === 'open') paint(CW_C.eye, i, y, 2, 2);
+    else if (kind === 'wide') paint(CW_C.eye, i, y - 1, 2, 3);
+    else if (kind === 'shut') paint(CW_C.eye, i, y + 1, 2, 1);
+    else if (kind === 'happy') { paint(CW_C.eye, i - 1, y + 1, 1, 1); paint(CW_C.eye, i, y, 2, 1); paint(CW_C.eye, i + 2, y + 1, 1, 1); }
+  }
+}
+function cwBodyShape(paint, armY, legs) {
+  const r = armY < -16 ? 6 : 4;
+  paint(CW_C.body, -8, -16, 16, 12);
+  paint(CW_C.body, -12, armY, 4, r);
+  paint(CW_C.body, 8, armY, 4, r);
+  [-8, -4, 2, 6].forEach((t, i) => paint(CW_C.body, t, -4, 2, legs[i]));
+}
+function cwAirPose(paint, t) {
+  const { gear, phase, velocity } = t, a = cwUP(t.time), lean = Math.round(t.lean);
+  const s = (col, x, y, w, h) => { for (let k = 0; k < h; k++) { const f = cwClamp(Math.floor((y + k + 16) / 4) / 3, 0, 1); paint(col, x + Math.round(lean * f), y + k, w, 1); } };
+  const c = cwClamp(Math.round(velocity.x / 350), -1, 1), l = Math.round(lean / 8);
+  if (phase === 'carried') {
+    const fast = Math.abs(velocity.x) + Math.abs(velocity.y) > 120, open = fast || a % 14 < 2, r = a % 2;
+    cwBodyShape(s, fast ? [-12, -19][r] : -12, open ? [[5, 3, 5, 3], [3, 5, 3, 5]][r] : [4, 5, 5, 4]);
+    cwEyes(paint, fast ? 'wide' : 'open', l + c, -14);
+  } else if (gear === 'jetpack') {
+    cwJetpack(s, t.thrust, a % 2);
+    cwBodyShape(s, -12, phase === 'starting' ? [1, 1, 1, 1] : [3, 3, 3, 3]);
+    cwEyes(paint, phase === 'starting' ? 'wide' : 'open', l + c, -14);
+  } else if (gear === 'parachute' && phase !== 'falling') {
+    const n = [.25, .55, 1.08][cwUP(t.phaseTime)] ?? 1;
+    cwParachuteCords(paint, -lean, phase === 'starting' ? n : 1);
+    cwBodyShape(s, -20, a % 8 < 4 ? [4, 3, 4, 3] : [3, 4, 3, 4]);
+    cwEyes(paint, phase === 'starting' ? 'wide' : 'happy', l, -14);
+  } else {
+    cwBodyShape(s, [-18, -20][a % 2], [3, 4, 4, 3]);
+    cwEyes(paint, 'wide', l + c, -14);
+  }
+}
+function cwLandedPose(paint, t) {
+  const { gear } = t, r = cwUP(t.phaseTime);
+  const canopy = () => cwCanopy(paint, -7 * Math.max(0, r - 3), [-34, -25, -22, -21, -17, -10, -3][r], [18, 17, 14, 14, 15, 16, 17][r], [9, 9, 8, 7, 6, 4, 3][r]);
+  const a = gear === 'parachute' && r < 7, o = a && r < 4;
+  if (a && !o) canopy();
+  if (gear === 'jetpack' && r < 3) cwJetpack((col, x, y, w, h) => paint(col, x, y - Math.sign(y) * 3 * r, w + [4, 3, 0][r], h), 0, 0);
+  if (r < 2) {
+    const t3 = 3 - r;
+    if (gear === 'wingsuit') cwWings((col, x, y, w, h) => paint(col, x, y + t3, w, h), [9, 4][r], 0, 0);
+    paint(CW_C.body, -9, t3 - 15, 18, 13 - t3);
+    paint(CW_C.body, -13, t3 - 11, 4, 4); paint(CW_C.body, 9, t3 - 11, 4, 4);
+    [-9, -4, 2, 7].forEach(t4 => paint(CW_C.body, t4, -2, 2, 2));
+    cwEyes(paint, 'shut', 0, t3 - 13);
+  } else {
+    const t3 = r - (gear === 'parachute' ? 4 : 2), i = t3 >= 0 && t3 < 5, a2 = [2, 3, 2][t3] ?? 0;
+    const s = (col, x, y, w, h) => paint(col, x, y - a2, w, h);
+    cwBodyShape(s, i ? -20 : -12, [4, 4, 4, 4]);
+    if (o) cwEyes(s, 'wide', 0, -12); else cwEyes(s, i ? 'happy' : 'open', 0, -14);
+    if (gear === 'wingsuit' && i) cwGoggles(s, -18);
+  }
+  if (o) canopy();
+}
+function cwCanopy(paint, t, n, r, i) {
+  for (const a of [false, true]) for (let o = 0; o < i; o++) {
+    const s = (i - 1 - o) / i, c = Math.round(r * Math.sqrt(1 - s ** 2)), l = 2 * c / 5;
+    for (const rr of (a ? [1, 3] : [0])) {
+      const ii = Math.round(rr * l), ss = a ? Math.round((rr + 1) * l) : 2 * c;
+      paint(a ? CW_C.cream : CW_C.wing, t - c + ii, n + o, ss - ii, 1);
+    }
+  }
+}
+function cwParachuteCords(paint, t, n) {
+  const r = Math.max(3, Math.round(18 * n));
+  const i = [[1 - r, -11], [-Math.round(r * .35), -9], [Math.round(r * .35), 8], [r - 2, 10]];
+  for (const [a, b] of i) for (let k = 0; k <= 11; k++) {
+    const x = t + a + (b - t - a) * k / 11;
+    paint(CW_C.grey, Math.round(x), -31 + k, 1, 1);
+  }
+  const aa = Math.round(12 * Math.min(1, .45 + n * .6));
+  cwCanopy(paint, t, -31 - aa, r, aa);
+}
+function cwJetpack(paint, thrust, n) {
+  for (const r of [-13, 9]) {
+    paint(CW_C.wing, r, -18, 4, 1);
+    paint(CW_C.grey, r, -17, 4, 11);
+    paint(CW_C.dark, r < 0 ? r : r + 3, -17, 1, 11);
+    paint(CW_C.dark, r + 1, -6, 2, 1);
+    if (!thrust) continue;
+    const ii = Math.round(thrust * 8) + n;
+    paint(CW_C.flame2, r + 1, -5, 2, ii);
+    paint(CW_C.flame, r + 3 * (1 - n), -5, 1, Math.ceil(ii / 2));
+    paint(CW_C.flame, r + 1 + n, ii - 5, 1, 2);
+  }
+}
+function cwWingsuitPose(paint, t) {
+  const n = t.progress > .84, r = cwUP(t.time) % 2, i = n ? 0 : cwClamp(t.velocity.x / 90, -6, 6);
+  const a = (col, x, y, w, h) => {
+    for (let c = x; c < x + w; c++) {
+      const rr = Math.max(0, Math.abs(c + .5) - 8) / 15, o = Math.round(i * rr) * Math.sign(c + .5);
+      paint(col, c, y + o - (n ? 2 : 0), 1, h);
+    }
+  };
+  cwWings(a, Math.min(15, 5 + 5 * cwUP(t.phaseTime)), n ? 7 : 4, r);
+  for (let e = 0; e < 5; e++) {
+    const tt = Math.max(0, e - 1);
+    a(CW_C.wing, -7 - Math.floor(e / 2), e - 4, 7 - tt + Math.floor(e / 2), 1);
+    a(CW_C.wing, tt, e - 4, 7 - tt + Math.floor(e / 2), 1);
+  }
+  a(CW_C.body, -8, -16, 16, 12); a('#be684d', -8, -5, 16, 1); a(CW_C.body, -10, -1, 3, 3); a(CW_C.body, 7, -1, 3, 3); a(CW_C.dark, -8, -14, 16, 1);
+  const o = cwClamp(Math.round(t.velocity.x / 300), -1, 1);
+  for (const e of [-7, 1]) { a(CW_C.dark, e, -15, 6, 4); a(CW_C.white, e + 1, -14, 4, 2); a(CW_C.eye, e + 2 + o, -14, 2, 2); }
+}
+function cwGoggles(paint, t) {
+  paint(CW_C.dark, -8, t + 1, 16, 1);
+  for (const n of [-7, 1]) { paint(CW_C.dark, n, t, 6, 3); paint(CW_C.white, n + 1, t + 1, 4, 1); }
+}
+function cwWings(paint, t, n, r) {
+  for (const col of [CW_C.wing, CW_C.cream, CW_C.body]) for (let a = 8; a < 8 + t; a++) {
+    if (col === CW_C.cream && (a + 3) % 7 > 2) continue;
+    const tt = (a - 8) / 15, o = Math.round(-15 - n * tt), s = +(a % 5 === r), c = Math.round(-4 - 9 * Math.sqrt(tt)) - s;
+    for (const x of [a, -a - 1]) paint(col, x, o, 1, col === CW_C.body ? 2 : Math.max(2, c - o));
+  }
+}
+
+function cwRenderFrame(ctx, sim) {
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.clearRect(0, 0, ctx.canvas.width, ctx.canvas.height);
+  const dpr = window.devicePixelRatio || 1;
+  ctx.save();
+  ctx.translate(CW_ANCHOR.x * dpr, CW_ANCHOR.y * dpr);
+  ctx.scale(CW_UNIT * dpr, CW_UNIT * dpr);
+  const paint = (col, x, y, w, h) => { ctx.fillStyle = col; ctx.fillRect(x, y, w, h); };
+  /* 落地尘土（官方 WG 开头） */
+  for (const p of sim.puffs) {
+    const s = 3 - Math.floor(p.age / p.life * 3);
+    paint(CW_C.grey, Math.round((p.x - sim.at.x) / 1.4545 - s / 2), Math.round((p.y - sim.at.y) / 1.4545 - s / 2), s, s);
+  }
+  ctx.globalAlpha = 1;
+  if (sim.phase === 'landed') cwLandedPose(paint, sim);
+  else if (sim.phase === 'flying' && sim.gear === 'wingsuit') cwWingsuitPose(paint, sim);
+  else cwAirPose(paint, sim);
+  ctx.restore();
+}
+
+/* ---------- 接入拖拽流程 ---------- */
+let cwSim = null, cwRaf = 0, cwLastT = 0, cwCtx = null, cwCv = null, cwSamples = [];
+
+function cwEnsureCanvas() {
+  if (cwCv) return;
+  cwCv = document.getElementById('cwCanvas');
+  cwCtx = cwCv.getContext('2d');
+}
+function cwPrepareCanvas() {
+  cwEnsureCanvas();
+  const dpr = window.devicePixelRatio || 1;
+  cwCv.width = Math.round(240 * dpr);
+  cwCv.height = Math.round(240 * dpr);
+  cwCv.classList.add('on');
+}
+function cwStart(dx, dy) {
+  cwPrepareCanvas();
+  cwSim = new ClawdSim({ x: dx / (CW_SS * curScale), y: dy / (CW_SS * curScale) });
+  cwSamples = [];
+  orb.classList.add('cw-fly');
+  cwLastT = performance.now();
+  cwRaf = requestAnimationFrame(cwTick);
+}
+function cwPointerSample(x, y, t) {
+  cwSamples.push({ t, x, y });
+  while (cwSamples.length && t - cwSamples[0].t > 240) cwSamples.shift();
+}
+function cwPointerVelocity(tNow) {
+  const n = cwSamples.filter(s => tNow - s.t < 90);
+  if (n.length < 2) return { x: 0, y: 0 };
+  const a = n[0], b = n[n.length - 1];
+  const dt = Math.max(16, b.t - a.t) / 1000;
+  return { x: (b.x - a.x) / dt / (CW_SS * curScale), y: (b.y - a.y) / dt / (CW_SS * curScale) };
+}
+function cwRelease() {
+  if (!cwSim) return;
+  cwSim.release(cwPointerVelocity(performance.now()));
+  cwLastT = performance.now();
+}
+function cwTick() {
+  if (!cwSim) return;
+  const now = performance.now();
+  const dt = Math.min(.05, (now - cwLastT) / 1000);
+  cwLastT = now;
+  const sub = Math.ceil(dt / .0083333);
+  for (let i = 0; i < sub; i++) cwSim.step(dt / sub);
+  if (cwSim.phase !== 'carried') petAPI.dragTo({ dx: cwSim.at.x * CW_SS * curScale, dy: cwSim.at.y * CW_SS * curScale });
+  cwRenderFrame(cwCtx, cwSim);
+  if (cwSim.isHome || cwSim.time > 12) { cwFinish(); return; }
+  cwRaf = requestAnimationFrame(cwTick);
+}
+function cwFinish() {
+  cancelAnimationFrame(cwRaf);
+  if (cwCtx) cwCtx.clearRect(0, 0, cwCv.width, cwCv.height);
+  cwCv.classList.remove('on');
+  orb.classList.remove('cw-fly');
+  cwSim = null;
+  petAPI.dragEnd();
+  cwAfterLand();
+}
+/* 落地后沿用原有收尾：回 idle → 20% 概率晕一下 → 刷新表情 */
+function cwAfterLand() {
+  squash.style.transition = '';
+  squash.style.transform = '';
+  squash.classList.add('wobble');
+  setTimeout(() => squash.classList.remove('wobble'), 720);
+  toIdle();
+  if (mode === 'peek') startPeek();
+  if (reminding) { squash.classList.remove('breathe'); squash.classList.add('hop'); }
+  if (Math.random() < .2) {
+    setExpr('dizzy');
+    setTimeout(() => { if (orb.dataset.expr === 'dizzy') refreshFace(); }, 900);
+  } else {
+    refreshFace();
+  }
+}
 
 /* ---------- 启动 ---------- */
 toIdle();
