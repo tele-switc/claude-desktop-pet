@@ -100,7 +100,7 @@ function ensureAlwaysOnTop() {
 
 // setPosition 防弹衣：虚空坐标拦截 + 自动恢复最小化 + 崩溃防爆日志
 // 核心：必须使用 setBounds 同时锁死期望尺寸，彻底拦截 Windows 150% 等高 DPI 下每次 setPosition 产生的单像素舍入膨胀漂移
-function safeSetPosition(tag, x, y) {
+function safeSetPosition(tag, x, y, size) {
   if (!win || win.isDestroyed()) return;
   if (!isReasonableCoord(x, y)) {
     logMsg(`[safeSetPosition:${tag}] 拦截虚空坐标 (${x}, ${y})`);
@@ -114,7 +114,7 @@ function safeSetPosition(tag, x, y) {
   try {
     const rx = Math.round(x);
     const ry = Math.round(y);
-    const curSize = Math.round(SIZE * scale);
+    const curSize = Math.round(size || SIZE * scale);
     win.setBounds({ x: rx, y: ry, width: curSize, height: curSize });
     lastGoodX = rx;
     lastGoodY = ry;
@@ -775,7 +775,7 @@ function createWindow() {
       const [curW, curH] = win.getSize();
       const expectedSize = Math.round(SIZE * scale);
       // 允许高 DPI（如 150%）下的轻微四舍五入偏差（±2px 属于正常系统舍入，大于 16px 才算异常），彻底杜绝每 1.5s 误触发重置导致闪现
-      if (Math.abs(curW - expectedSize) > 16 || Math.abs(curH - expectedSize) > 16) {
+      if (!flyStageSaved && (Math.abs(curW - expectedSize) > 16 || Math.abs(curH - expectedSize) > 16)) {
         logMsg(`[Rescue Watcher] 窗口尺寸严重失常 (${curW}x${curH})，恢复至标准尺寸 ${expectedSize}x${expectedSize}`);
         try {
           const [cx, cy] = win.getPosition();
@@ -1100,7 +1100,9 @@ function createWindow() {
     if (!win || !dragOrigin || !saneCoord(dx) || !saneCoord(dy) ||
         !saneCoord(dragOrigin.x) || !saneCoord(dragOrigin.y) ||
         !isReasonableCoord(dragOrigin.x, dragOrigin.y)) return;
-    safeSetPosition('drag', Math.round(dragOrigin.x + dx), Math.round(dragOrigin.y + dy));
+    // 飞行舞台（降落伞/翼装）期间窗口是临时撑大的：保持放大后的边长，别被 safeSetPosition 缩回去
+    safeSetPosition('drag', Math.round(dragOrigin.x + dx), Math.round(dragOrigin.y + dy),
+      flyStageSaved ? flyStageSaved.w + Math.round(200 * scale) : undefined);
   });
 
   // 动态点击穿透管理（只在小球本体/气泡接收交互，周围透明部分穿透不阻碍桌面）
@@ -1114,6 +1116,38 @@ function createWindow() {
         win.setIgnoreMouseEvents(false);
       }
     } catch (e) {}
+  });
+
+  // 「Clawd 飞行舞台」：降落伞/翼装要 260px 高，240 窗口装不下 → 飞行时临时撑大（锚点屏幕位置不变），落地还原
+  let flyStageSaved = null;
+  ipcMain.on('pet-fly-stage', (_e, on) => {
+    if (!win || win.isDestroyed()) return;
+    try {
+      if (on) {
+        if (flyStageSaved) return;
+        const [sx, sy] = win.getPosition();
+        const [sw, sh] = win.getSize();
+        flyStageSaved = { x: sx, y: sy, w: sw, h: sh };
+        const dw = Math.round(200 * scale);
+        win.setResizable(true);
+        win.setMinimumSize(1, 1);
+        win.setMaximumSize(4000, 4000);
+        win.setBounds({ x: sx - Math.round(dw / 2), y: sy - Math.round(dw / 2), width: sw + dw, height: sh + dw });
+        win.setResizable(false);
+      } else if (flyStageSaved) {
+        const f = flyStageSaved;
+        flyStageSaved = null;
+        const [cx, cy] = win.getPosition();
+        const [cw2] = win.getSize();
+        const off = Math.round((cw2 - f.w) / 2);
+        win.setResizable(true);
+        win.setMinimumSize(f.w, f.h);
+        win.setMaximumSize(f.w, f.h);
+        win.setBounds({ x: cx + off, y: cy + off, width: f.w, height: f.h });
+        win.setResizable(false);
+        walkCurPosX = null; walkCurPosY = null;
+      }
+    } catch (e) { logMsg('[fly-stage] ' + e.message); }
   });
 
   // 双击/菜单：按自动检测结果打开 Claude（桌面端或 Claude Code 终端）

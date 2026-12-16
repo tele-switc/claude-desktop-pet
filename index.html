@@ -218,7 +218,8 @@ if (!window.petAPI) {
     step: () => {}, dragStart: () => {}, dragEnd: () => {}, dragTo: () => {}, resize: () => {},
     openTerminal: () => {}, openSession: () => {}, setIgnoreMouse: () => {}, showMenu: () => {},
     onScale: () => {}, onCursor: () => {}, onMode: () => {}, onAgentState: () => {},
-    onBinding: () => {}, onToast: () => {}, onSuperRemind: () => {}, remindSuppress: () => {}
+    onBinding: () => {}, onToast: () => {}, onSuperRemind: () => {}, remindSuppress: () => {},
+    flyStage: () => {}
   };
 }
 
@@ -454,19 +455,16 @@ function fitFontPx(text) {
   const cMax = Math.min(236 / w, 68 / 31);
   return 13 * Math.min(1 / curScale, cMax) * curScale;
 }
-// 【复刻 Clawd】「从别的会话 → 新会话」时伸懒腰：官方是 Clawd-Stretching（Lottie 6 秒）
+// 【复刻 Clawd】「从别的会话 → 新会话」时播的是敲电脑（官方 typing-desktop），不是伸懒腰
 let seenSessionIds = null;
+let cwTypeEmoteTimer = null;
 function cwStretchEmote() {
   if (state === 'drag' || cwSim) return;
-  try {
-    squash.animate([
-      { transform: 'scale(1,1)' },
-      { transform: 'scale(1.10,.88)' },
-      { transform: 'scale(.86,1.30)' },
-      { transform: 'scale(1.06,.95)' },
-      { transform: 'scale(1,1)' }
-    ], { duration: 1100, easing: 'ease-in-out' });
-  } catch (e) {}
+  clearTimeout(cwTypeEmoteTimer);
+  setPose('typing');            // 掏出笔记本敲键盘
+  cwTypeEmoteTimer = setTimeout(() => {
+    if (agentState !== 'working') refreshFace();   // 没在 working 就收起电脑
+  }, 2600);
 }
 function updateSessions(list) {
   if (seenSessionIds) {
@@ -1264,12 +1262,17 @@ class ClawdSim {
   }
   startCurve(goal, dur) { this.from = this.at; this.goal = goal; this.startedAt = this.time; this.duration = dur; }
   aimGlide() {
+    const k = this.k || 1, ox = (this.orig && this.orig.x) || 0, oy = (this.orig && this.orig.y) || 0;
+    const W = this.sw || 2560, H = this.sh || 1600;
     for (let a = 1; a > .05; a *= .82) {
       this.leave = { x: this.velocity.x * this.duration * a, y: cwClamp(this.velocity.y * this.duration, -1400, this.goal.y - this.from.y) * a };
       const o = Math.sign(this.goal.x - this.from.x - this.leave.x * .3) || 1;
       this.arrive = { x: o * 190 * this.duration * a, y: .9 * (this.goal.y - this.from.y) * a };
-      const ok = Array.from({ length: 25 }, (_, t) => this.curveAt(t / 25))
-        .every(({ x, y }) => x > 34 && y > Math.min(72, this.from.y - 1) && y <= this.goal.y + 1);
+      // 官方：x 不出屏左右 34px、y 不低于 72、不起过 goal（换算成屏幕坐标）
+      const ok = Array.from({ length: 25 }, (_, t) => this.curveAt(t / 25)).every(({ x, y }) => {
+        const sx = ox + x * k, sy = oy + y * k;
+        return sx > 34 && sx < Math.max(W - 34, ox + 1) && sy > Math.min(72, oy + this.from.y * k - 1) && sy <= oy + 1;
+      });
       if (ok) return;
     }
   }
@@ -1432,10 +1435,9 @@ function cwRenderFrame(ctx, sim) {
   ctx.clearRect(0, 0, ctx.canvas.width, ctx.canvas.height);
   const dpr = window.devicePixelRatio || 1;
   ctx.save();
-  ctx.translate(CW_ANCHOR.x * dpr, CW_ANCHOR.y * dpr);
-  // 伞盖最高到 -44 sprite 单位：240 窗口头顶只有 164px → 降落伞/翼装按比例缩一点才装得下
-  const cwFit = sim.gear === 'parachute' ? 0.62 : (sim.gear === 'wingsuit' ? 0.86 : 1);
-  ctx.scale(CW_UNIT * dpr * cwFit, CW_UNIT * dpr * cwFit);
+  const A = cwAnchorPt();
+  ctx.translate(A.x * dpr, A.y * dpr);
+  ctx.scale(CW_UNIT * dpr, CW_UNIT * dpr);
   const paint = (col, x, y, w, h) => { ctx.fillStyle = col; ctx.fillRect(x, y, w, h); };
   /* 落地尘土（官方 WG 开头） */
   for (const p of sim.puffs) {
@@ -1452,6 +1454,18 @@ function cwRenderFrame(ctx, sim) {
 /* ---------- 接入拖拽流程 ---------- */
 let cwSim = null, cwRaf = 0, cwLastT = 0, cwCtx = null, cwCv = null, cwSamples = [];
 
+/* 「飞行舞台」：降落伞伞盖最高 -44 sprite 单位 ≈ 260px，240 窗口的头顶只有 164px 放不下。
+   起飞时临时把窗口四周各撑 100 CSS px（240→440，锚点屏幕位置不变），落地还原。*/
+let cwStage = 0;
+let cwHome = null;           // 起飞前 蟹脚 的屏幕坐标（DIP）
+function cwAnchorPt() { return { x: 120 + cwStage / 2, y: 164 + cwStage / 2 }; }
+function cwStageSet(on) {
+  if ((cwStage > 0) === !!on) return;
+  cwStage = on ? 200 : 0;
+  if (window.petAPI && petAPI.flyStage) petAPI.flyStage(!!on);
+  cwPrepareCanvas();
+}
+
 function cwEnsureCanvas() {
   if (cwCv) return;
   cwCv = document.getElementById('cwCanvas');
@@ -1460,13 +1474,21 @@ function cwEnsureCanvas() {
 function cwPrepareCanvas() {
   cwEnsureCanvas();
   const dpr = window.devicePixelRatio || 1;
-  cwCv.width = Math.round(240 * dpr);
-  cwCv.height = Math.round(240 * dpr);
+  const side = 240 + cwStage;
+  cwCv.width = Math.round(side * dpr);
+  cwCv.height = Math.round(side * dpr);
+  cwCv.style.width = side + 'px';
+  cwCv.style.height = side + 'px';
   cwCv.classList.add('on');
 }
 function cwStart(dx, dy) {
+  cwStageSet(false);
   cwPrepareCanvas();
   cwSim = new ClawdSim({ x: dx / (CW_SS * curScale), y: dy / (CW_SS * curScale) });
+  cwHome = { x: window.screenX + 120 * curScale, y: window.screenY + 164 * curScale };
+  cwSim.orig = cwHome;
+  cwSim.k = CW_SS * curScale;
+  cwSim.sw = window.screen.width; cwSim.sh = window.screen.height;
   cwSamples = [];
   orb.classList.add('cw-fly');
   cwLastT = performance.now();
@@ -1489,6 +1511,8 @@ function cwRelease() {
   if (Math.random() < 0.5) { cwStayPut(); return; }
   cwSim.release(cwPointerVelocity(performance.now()));
   cwLastT = performance.now();
+  // 降落伞 / 翼装 需要比 240 更大的舞台 → 临时撑大窗口
+  if (cwSim.gear === 'parachute' || cwSim.gear === 'wingsuit') cwStageSet(true);
 }
 function cwStayPut() {
   cancelAnimationFrame(cwRaf);
@@ -1506,7 +1530,10 @@ function cwTick() {
   cwLastT = now;
   const sub = Math.ceil(dt / .0083333);
   for (let i = 0; i < sub; i++) cwSim.step(dt / sub);
-  if (cwSim.phase !== 'carried') petAPI.dragTo({ dx: cwSim.at.x * CW_SS * curScale, dy: cwSim.at.y * CW_SS * curScale });
+  if (cwSim.phase !== 'carried') petAPI.dragTo({
+    dx: cwSim.at.x * CW_SS * curScale - (cwStage / 2) * curScale,
+    dy: cwSim.at.y * CW_SS * curScale - (cwStage / 2) * curScale
+  });
   cwRenderFrame(cwCtx, cwSim);
   if (cwSim.isHome || cwSim.time > 12) { cwFinish(); return; }
   cwRaf = requestAnimationFrame(cwTick);
@@ -1517,6 +1544,7 @@ function cwFinish() {
   cwCv.classList.remove('on');
   orb.classList.remove('cw-fly');
   cwSim = null;
+  cwStageSet(false);
   petAPI.dragEnd();
   cwAfterLand();
 }

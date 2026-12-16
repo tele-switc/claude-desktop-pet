@@ -10,6 +10,8 @@ contextBridge.exposeInMainWorld('petAPI', {
   dragEnd: () => ipcRenderer.send('pet-drag-end'),
   // 拖拽中：鼠标在屏幕坐标系的绝对位移，主进程直接叠加
   dragTo: (payload) => ipcRenderer.send('pet-drag', payload),
+  // Clawd 飞行舞台：临时撑大/还原窗口（降落伞、翼装需要更大空间）
+  flyStage: (on) => ipcRenderer.send('pet-fly-stage', on),
   // 动态设置透明区域鼠标穿透（透明部分不阻挡桌面，仅小球本体接收交互）
   setIgnoreMouse: (ignore) => ipcRenderer.send('pet-set-ignore-mouse', ignore),
   // 滚轮调节大小（dy 正负决定方向，ax/ay 为鼠标视口坐标，vw/vh 为视口宽高）
