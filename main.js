@@ -9,6 +9,9 @@ const { clampWindow, clampStep, clampToRect, nearestArea } = require('./display-
 const { applyStationaryCollectionBehavior } = require('./mac-window.cjs');
 const { spawn, exec, execFile, execSync, execFileSync } = require('child_process');
 
+// 禁用硬件加速：GPU 合成挂掉时透明窗口会整帧空白（桌宠"凭空消失"），2D 像素窗用软件渲染毫无压力
+app.disableHardwareAcceleration();
+
 // 统一 userData：打包版 productName 是"Claude桌宠"（默认 userData 会跟着变），
 // 不统一到固定目录的话，hook 写入的联动状态和打包版读的目录会对不上
 app.setPath('userData', path.join(app.getPath('appData'), 'claude-desktop-pet'));
