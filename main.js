@@ -347,6 +347,7 @@ function bringClaudeToFront() {
 }
 
 // 统一入口：按检测结果激活桌面端或终端
+let lastTermLaunch = 0;   // CLI 终端启动防抖：连点双击不叠窗口
 function activateClaude() {
   const b = detectBinding();
   if (b.type === 'desktop') {
@@ -387,9 +388,24 @@ function activateClaude() {
     try {
       const cmd = b.cli.cmd;
       if (process.platform === 'win32') {
-        // 用户 shell 跑 claude；用 cmd /c start 开新窗口，不弹 PowerShell 可见窗（桌宠本体是隐藏进程）
-        spawn('cmd', ['/c', 'start', 'Claude Code', 'cmd', '/k', `""${cmd}"`],
-          { detached: true, stdio: 'ignore', windowsHide: true }).unref();
+        // 连点防抖：20 秒内已启动过就不再叠窗口/标签
+        if (Date.now() - lastTermLaunch < 20000) {
+          toast('Claude Code 终端已在运行', null, false);
+          return true;
+        }
+        lastTermLaunch = Date.now();
+        // 优先 Windows Terminal（标签聚拢、观感与系统一致）；无 wt 回退裸 cmd
+        const wtPath = process.env.LOCALAPPDATA
+          ? path.join(process.env.LOCALAPPDATA, 'Microsoft', 'WindowsApps', 'wt.exe')
+          : null;
+        if (wtPath && fs.existsSync(wtPath)) {
+          // -w 0：附加到已有 WT 窗口开新标签；多次双击聚到同一窗口
+          spawn(wtPath, ['-w', '0', 'nt', '--title', 'Claude Code', 'cmd', '/k', `"${cmd}"`],
+            { detached: true, stdio: 'ignore' }).unref();
+        } else {
+          spawn('cmd', ['/c', 'start', 'Claude Code', 'cmd', '/k', `""${cmd}"`],
+            { detached: true, stdio: 'ignore', windowsHide: true }).unref();
+        }
       } else if (process.platform === 'darwin') {
         const term = ['/Applications/Ghostty.app/Contents/MacOS/ghostty', '/System/Applications/Utilities/Terminal.app']
           .find(p => fs.existsSync(p));
