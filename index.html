@@ -1550,7 +1550,7 @@ window.addEventListener('pointermove', e => {
     if (performance.now() - dragStartT > 3000 && orb.dataset.expr === 'shock') setExpr('sweat');
     cwPointerSample(e.screenX, e.screenY, e.timeStamp);
     if (cwSim) cwSim.at = { x: (e.screenX - pressX) / (CW_SS * curScale), y: (e.screenY - pressY) / (CW_SS * curScale) };
-    petAPI.dragTo({ dx: e.screenX - pressX, dy: e.screenY - pressY });
+    petAPI.dragTo({ dx: e.screenX - pressX - (cwStage / 2) * curScale, dy: e.screenY - pressY - (cwStage / 2) * curScale });
     const now = performance.now();
     const dt = Math.max(now - lastT, 1);
     const sp = Math.hypot(e.clientX - lastX, e.clientY - lastY) / dt * 16;
@@ -1785,7 +1785,7 @@ const CW_C = {
   body: '#d87656', eye: '#000000', grey: '#8b8b8b', dark: '#5f5e5a', wing: '#c6613f',
   cream: '#ebdbbc', white: '#dcdad2', flame: '#e8743b', flame2: '#f2b84b'
 };
-const CW_ANCHOR = { x: 120, y: 164 };   // 蟹脚抓地点，窗口 CSS 坐标（与 idle SVG 脚底一致）
+const CW_ANCHOR = { x: 121, y: 190 };   // 蟹脚抓地点（实测 idle SVG 静态脚底 y=190.06、身体中心 x=120.7，原 164 会导致落地往下闪 26px）
 function cwClamp(v, a, b) { return Math.min(Math.max(v, a), b); }
 function cwSmooth(k, t) { return 1 - Math.exp(-k * t); }
 /* 官方 UM：松手瞬间按「离家的高度 r / 水平距离 i / 速度」选飞行方式 */
@@ -2074,7 +2074,12 @@ function cwRenderFrame(ctx, sim) {
   const A = cwAnchorPt();
   ctx.translate(A.x * dpr, A.y * dpr);
   ctx.scale(CW_UNIT * dpr, CW_UNIT * dpr);
-  const paint = (col, x, y, w, h) => { ctx.fillStyle = col; ctx.fillRect(x, y, w, h); };
+  let paint = (col, x, y, w, h) => { ctx.fillStyle = col; ctx.fillRect(x, y, w, h); };
+  // 矮伞：伞盖区（y ≤ -16）压到一半高度，螃蟹本体（y > -16）原大 —— 240 窗口内完整呈现
+  if (sim.gear === 'parachute') {
+    const raw = paint;
+    paint = (col, x, y, w, h) => raw(col, x, y <= -16 ? -16 + (y + 16) * 0.5 : y, w, h);
+  }
   /* 落地尘土（官方 WG 开头） */
   for (const p of sim.puffs) {
     const s = 3 - Math.floor(p.age / p.life * 3);
@@ -2092,15 +2097,10 @@ let cwSim = null, cwRaf = 0, cwLastT = 0, cwCtx = null, cwCv = null, cwSamples =
 
 /* 「飞行舞台」：降落伞伞盖最高 -44 sprite 单位 ≈ 260px，240 窗口的头顶只有 164px 放不下。
    起飞时临时把窗口四周各撑 100 CSS px（240→440，锚点屏幕位置不变），落地还原。*/
-let cwStage = 0;
+let cwStage = 0;             // 恒 0：窗口舞台已废弃（resize 卡顿 + 多 DPI 位置漂移），伞盖改窗口内矮伞
 let cwHome = null;           // 起飞前 蟹脚 的屏幕坐标（DIP）
-function cwAnchorPt() { return { x: 120 + cwStage / 2, y: 164 + cwStage / 2 }; }
-function cwStageSet(on) {
-  if ((cwStage > 0) === !!on) return;
-  cwStage = on ? 200 : 0;
-  if (window.petAPI && petAPI.flyStage) petAPI.flyStage(!!on);
-  cwPrepareCanvas();
-}
+function cwAnchorPt() { return { x: 121, y: 190 }; }
+function cwStageSet(on) { /* no-op：保留调用点兼容 */ }
 
 function cwEnsureCanvas() {
   if (cwCv) return;
@@ -2110,22 +2110,19 @@ function cwEnsureCanvas() {
 function cwPrepareCanvas() {
   cwEnsureCanvas();
   const dpr = window.devicePixelRatio || 1;
-  const side = 240 + cwStage;
-  cwCv.width = Math.round(side * dpr);
-  cwCv.height = Math.round(side * dpr);
-  cwCv.style.width = side + 'px';
-  cwCv.style.height = side + 'px';
+  cwCv.width = Math.round(240 * dpr);
+  cwCv.height = Math.round(240 * dpr);
   cwCv.classList.add('on');
 }
 function cwStart(dx, dy) {
-  cwStageSet(false);
   cwPrepareCanvas();
   cwSim = new ClawdSim({ x: dx / (CW_SS * curScale), y: dy / (CW_SS * curScale) });
-  cwHome = { x: window.screenX + 120 * curScale, y: window.screenY + 164 * curScale };
+  cwHome = { x: window.screenX + cwAnchorPt().x * curScale, y: window.screenY + cwAnchorPt().y * curScale };
   cwSim.orig = cwHome;
   cwSim.k = CW_SS * curScale;
   cwSim.sw = window.screen.width; cwSim.sh = window.screen.height;
   cwSamples = [];
+  cwRenderFrame(cwCtx, cwSim);   // 先画出 carried 首帧再隐藏 SVG，抓起瞬间不闪空
   orb.classList.add('cw-fly');
   cwLastT = performance.now();
   cwRaf = requestAnimationFrame(cwTick);
@@ -2147,8 +2144,6 @@ function cwRelease() {
   if (Math.random() < 0.5) { cwStayPut(); return; }
   cwSim.release(cwPointerVelocity(performance.now()));
   cwLastT = performance.now();
-  // 降落伞 / 翼装 需要比 240 更大的舞台 → 临时撑大窗口
-  if (cwSim.gear === 'parachute' || cwSim.gear === 'wingsuit') cwStageSet(true);
 }
 function cwStayPut() {
   cancelAnimationFrame(cwRaf);
