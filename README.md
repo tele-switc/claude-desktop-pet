@@ -1,12 +1,20 @@
 # 非官方 Claude 小螃蟹桌宠
 
-一只住在桌面上的像素小螃蟹，透明无边框置顶悬浮窗；完整行为代码克隆自 Kimi 小蓝球桌宠，仅将形象换成 Claude 像素螃蟹。
+**把一只会在桌面散步的像素小螃蟹带到电脑上。**
+
+先让小螃蟹在桌面走一圈，再决定是否启用与桌面客户端的联动。像素表现由本项目维护，互动行为沿用小蓝球方案，形象出处见下文。
+
+开源项目 · [GitHub 仓库](https://github.com/tele-switc/claude-desktop-pet) · [开发路线](ROADMAP.md)
+
+**项目文件**　[package.json](package.json) · [DESIGN.md](DESIGN.md)
+
+行为代码源自 Kimi 小蓝球桌宠，改用像素小螃蟹形象。
 
 ## 下载（Windows 免安装）
 
 不想装 Node.js？直接下打包好的版本：
 
-1. 打开 [Releases](../../releases/latest)，下载 `claude-desktop-pet-v1.0.0-win-x64.zip`
+1. 打开 [Releases](https://github.com/tele-switc/claude-desktop-pet/releases/latest)，下载 `claude-desktop-pet-v1.0.0-win-x64.zip`
 2. 解压到任意文件夹
 3. 双击 `Claude桌宠.exe`
 
